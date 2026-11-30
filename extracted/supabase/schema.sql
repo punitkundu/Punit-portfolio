@@ -58,12 +58,45 @@ create table if not exists experience (
   created_at timestamptz default now()
 );
 
+-- Services (What I do section)
+create table if not exists services (
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  description text,
+  display_order int default 0,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- Testimonials (What people say section)
+create table if not exists testimonials (
+  id uuid default gen_random_uuid() primary key,
+  name text not null,
+  role text,
+  quote text not null,
+  display_order int default 0,
+  created_at timestamptz default now()
+);
+
+-- Messages (Contact form submissions)
+create table if not exists messages (
+  id uuid default gen_random_uuid() primary key,
+  name text not null,
+  email text not null,
+  message text not null,
+  is_read boolean default false,
+  created_at timestamptz default now()
+);
+
 -- Row Level Security
 alter table profiles enable row level security;
 alter table projects enable row level security;
 alter table skills enable row level security;
 alter table awards enable row level security;
 alter table experience enable row level security;
+alter table services enable row level security;
+alter table testimonials enable row level security;
+alter table messages enable row level security;
 
 -- Public read (portfolio frontend)
 create policy "Public read profiles" on profiles for select using (true);
@@ -71,6 +104,11 @@ create policy "Public read projects" on projects for select using (true);
 create policy "Public read skills" on skills for select using (true);
 create policy "Public read awards" on awards for select using (true);
 create policy "Public read experience" on experience for select using (true);
+create policy "Public read services" on services for select using (true);
+create policy "Public read testimonials" on testimonials for select using (true);
+
+-- Public insert (contact form submissions)
+create policy "Public insert messages" on messages for insert with check (true);
 
 -- Authenticated admin full access
 create policy "Admin all profiles" on profiles for all using (auth.uid() is not null);
@@ -78,6 +116,9 @@ create policy "Admin all projects" on projects for all using (auth.uid() is not 
 create policy "Admin all skills" on skills for all using (auth.uid() is not null);
 create policy "Admin all awards" on awards for all using (auth.uid() is not null);
 create policy "Admin all experience" on experience for all using (auth.uid() is not null);
+create policy "Admin all services" on services for all using (auth.uid() is not null);
+create policy "Admin all testimonials" on testimonials for all using (auth.uid() is not null);
+create policy "Admin all messages" on messages for all using (auth.uid() is not null);
 
 -- Seed a default profile row
 insert into profiles (name, role, from_location, company, program, institution, interests, email)

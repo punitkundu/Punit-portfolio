@@ -33,13 +33,14 @@ Running process: `sudo python3 -m http.server 80 --directory /workspaces/Punit-p
 ## Supabase setup (required for dynamic content + admin)
 
 1. Create a Supabase project at https://supabase.com
-2. Run `extracted/supabase/schema.sql` in the Supabase SQL Editor (creates `profiles`, `projects`, `skills`, `awards`, `experience` tables with RLS and seeds a default profile).
-3. In `extracted/js/supabase-config.js`, replace:
+2. Run `extracted/supabase/schema.sql` in the Supabase SQL Editor (creates `profiles`, `projects`, `skills`, `awards`, `experience`, `services`, `testimonials`, `messages` tables with RLS and seeds a default profile).
+3. In Supabase → Storage, create a bucket named `portfolio` (public) so the admin panel can upload project/cover images.
+4. In `extracted/js/supabase-config.js`, replace:
    - `https://YOUR_PROJECT_REF.supabase.co` with your project URL
    - `YOUR_PUBLIC_ANON_KEY` with your public anon key
-4. Add an admin user in Supabase → Authentication → Users → Add user.
-5. Open `/admin.html`, sign in, and manage Profile / Projects / Skills / Awards / Experience.
-6. Changes reflect on the public portfolio automatically via the data loader in `index.html`.
+5. Add an admin user in Supabase → Authentication → Users → Add user.
+6. Open `/admin.html`, sign in, and manage Profile / Projects / Skills / Awards / Experience / Services / Testimonials / Messages.
+7. Changes reflect on the public portfolio automatically via the data loader in `index.html`.
 
 ## Tables
 
@@ -50,6 +51,9 @@ Running process: `sudo python3 -m http.server 80 --directory /workspaces/Punit-p
 | skills | AI Toolkit skill cloud + category buttons |
 | awards | Awards & Caps scoreboard |
 | experience | Experience / Innings timeline |
+| services | What I do section (offerings shown below Projects) |
+| testimonials | What people say section (client / coach / teammate quotes) |
+| messages | Contact form submissions (private; admin can read/mark read, public can insert) |
 
 RLS: public read; authenticated admin full access.
 
