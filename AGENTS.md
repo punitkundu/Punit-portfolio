@@ -68,4 +68,12 @@ RLS: public read; authenticated admin full access.
 
 - Google Fonts load from the internet (needs network once).
 - Loader auto-completes after 3 seconds; SKIP button available.
-- Do NOT commit secrets/API keys to git. `supabase-config.js` contains placeholders only.
+- Do NOT commit secrets/API keys to git. `supabase-config.js` contains public configuration only.
+
+## Reply setup
+
+- Deploy `extracted/supabase/functions/send-reply/index.ts` as the Supabase Edge Function `send-reply`.
+- Set the Supabase secret `RESEND_API_KEY` to a valid Resend API key.
+- Optionally set `RESEND_FROM` to a verified sender, for example `Punit Kundu <hello@yourdomain.com>`.
+- The admin panel invokes `send-reply` and requires an authenticated Supabase admin session.
+- Until the function and `RESEND_API_KEY` are configured, the admin reply button will return a service configuration error.
