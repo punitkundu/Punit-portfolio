@@ -451,9 +451,20 @@ async function viewMsg(r){
   $('dt').textContent = 'Message'; $('save').hidden = true; $('cancel').textContent = 'Close';
   $('fields').innerHTML = `<label>From</label><p style="margin:0 0 16px">${esc(r.name)} · <a href="mailto:${esc(r.email)}" style="color:var(--gold)">${esc(r.email)}</a></p>
     <label>Received</label><p style="margin:0 0 16px">${esc(new Date(r.created_at).toLocaleString())}</p>
-    <label>Message</label><p style="white-space:pre-wrap;margin:0 0 24px">${esc(r.message)}</p>
-    <a class="btn pri" href="mailto:${esc(r.email)}?subject=${encodeURIComponent('Re: your message')}">Reply by email</a>`;
+    <label>Message</label><p style="white-space:pre-wrap;margin:0 0 16px">${esc(r.message)}</p>
+    <label>Your Reply</label><textarea id="replyBox" rows="4" style="width:100%;background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:10px 12px;color:var(--tx);font:inherit;margin-bottom:12px;resize:vertical" placeholder="Type your reply..."></textarea>
+    <div style="display:flex;gap:8px"><button class="btn pri" id="sendReplyBtn">Send Reply</button><button class="btn" id="cancelReplyBtn">Cancel</button></div>`;
   $('ov').classList.add('open'); $('dr').classList.add('open');
+  $('sendReplyBtn').onclick = async () => {
+    const body = $('replyBox').value.trim();
+    if(!body){ toast('Please write a reply', true); return; }
+    $('sendReplyBtn').disabled = true; $('sendReplyBtn').textContent = 'Sending...';
+    const { error } = await sb.functions.invoke('send-reply', { body: { to: r.email, subject: 'Re: your message from Punit Kundu', text: body } });
+    $('sendReplyBtn').disabled = false; $('sendReplyBtn').textContent = 'Send Reply';
+    if(error){ toast('Could not send: ' + error.message, true); return; }
+    toast('Reply sent to ' + esc(r.email)); closeDrawer();
+  };
+  $('cancelReplyBtn').onclick = closeDrawer;
   if(r.is_read === false){ const { error } = await sb.from('messages').update({ is_read:true }).eq('id', r.id); if(!error){ r.is_read = true; renderList(); } }
 }
 function closeDrawer(){ $('ov').classList.remove('open'); $('dr').classList.remove('open'); }
