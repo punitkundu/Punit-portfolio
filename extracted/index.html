@@ -59,6 +59,7 @@ h2 em{font-style:normal;color:var(--red2)}
 nav{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 18px 12px;background:linear-gradient(#050f0aee,transparent);font:400 10px var(--mono);letter-spacing:.14em;text-transform:uppercase}
 nav b{font:400 22px var(--bb);letter-spacing:.06em}nav b em{font-style:normal;color:var(--red2)}
 nav div{display:flex;gap:13px;color:var(--mu)}nav div a:hover{color:var(--tx)}
+@media(max-width:360px){nav{font-size:8px;letter-spacing:.05em;padding-inline:14px}nav div{gap:6px}}
 /* balls */
 .ball{position:relative;border-radius:50%;flex:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.55))}
 .ball.red{background:url("assets/ball-red.webp") center/cover no-repeat}
@@ -231,7 +232,7 @@ footer{padding:26px 0 40px;text-align:center;font:400 10px var(--mono);letter-sp
 <svg class="bat" id="bat" viewBox="0 0 40 130" aria-hidden="true"><rect x="16.5" y="0" width="7" height="42" rx="3.5" fill="#1d1d1d"/><path d="M16.5 8h7M16.5 14h7M16.5 20h7M16.5 26h7" stroke="#555" stroke-width="1.2"/><path d="M20 40C9 46 6 58 6 74v46q0 8 7 8h14q7 0 7-8V74c0-16-3-28-14-34z" fill="#e6c98e"/><path d="M20 44v80" stroke="#c9a766" stroke-width="1.2"/><rect x="13" y="82" width="14" height="18" rx="2" fill="#c9302a" opacity=".85"/></svg>
 <div class="lb"><span id="lt">WARMING UP</span><span id="ln">0</span></div><button id="skipLd" style="position:absolute;bottom:8%;right:22px;z-index:50;background:var(--red);color:#fff;border:none;padding:10px 18px;border-radius:4px;font:500 11px var(--mono);letter-spacing:.18em;text-transform:uppercase;cursor:pointer;display:none">SKIP</button></div>
 
-<nav aria-label="Main"><b>PUNIT<em>.</em></b><div><a href="#about">Profile</a><a href="#cricket">Field</a><a href="#awards">Awards</a><a href="#projects">Projects</a><a href="#contact">Contact</a></div></nav>
+<nav aria-label="Main"><b>PUNIT<em>.</em></b><div><a href="#about">Profile</a><a href="#cricket">Field</a><a href="#awards">Awards</a><a href="#projects">Projects</a><a href="/blog">Blog</a><a href="#contact">Contact</a></div></nav>
 
 <header class="hero" id="hero">
 <h1 class="visually-hidden" id="page-heading">Punit Kundu: Fast Bowler, Founder of Kundu Naturals and AI Developer</h1>
@@ -309,7 +310,7 @@ footer{padding:26px 0 40px;text-align:center;font:400 10px var(--mono);letter-sp
 <div class="em rv"><span id="ea">kundupunit927@gmail.com</span><button id="cp" type="button">COPY</button></div>
 </div></section>
 </main>
-<footer>© 2026 PUNIT KUNDU · ALL RIGHTS RESERVED</footer>
+<footer>© 2026 PUNIT KUNDU · <a href="/blog" style="color:var(--gold)">Blog</a> · ALL RIGHTS RESERVED</footer>
 <noscript>
 <div class="noscript-block" style="text-align:center;padding:30px 18px;color:var(--mu);border-top:1px solid var(--ln)">
 <p>Punit Kundu is a fast bowler from Kaithal, Haryana — founder of Kundu Naturals, video editor and AI-assisted app developer.</p>
@@ -384,6 +385,27 @@ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.write
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js"></script>
+<script>
+(function(){
+  if(!window.supabase||!window.SUPABASE_URL)return;
+  var sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
+  var esc=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+  sb.from('blog_posts').select('title,slug,excerpt,cover_url,tags,published_at,read_minutes').eq('published',true).order('published_at',{ascending:false}).limit(3).then(function(r){
+    var ps=r.data||[];if(!ps.length)return;
+    var st=document.createElement('style');
+    st.textContent='#blog{padding:90px 0 40px}#blog .bl-g{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:0 0 28px}.bl-c{display:flex;flex-direction:column;background:var(--pn);border:1px solid var(--ln);border-radius:8px;overflow:hidden;transition:transform .25s,border-color .25s}.bl-c:hover{transform:translateY(-5px);border-color:#2e6a49}.bl-i{aspect-ratio:16/9;background:radial-gradient(circle at 30% 30%,#3a1411,#0f2a1c)}.bl-i img{width:100%;height:100%;object-fit:cover;display:block}.bl-b{padding:16px 18px 20px;display:flex;flex-direction:column;gap:8px}.bl-b span{font:500 10px var(--mono);letter-spacing:.2em;color:var(--gold);text-transform:uppercase}.bl-b h3{font:400 26px/1.05 var(--bb);letter-spacing:.03em;margin:0}.bl-b p{margin:0;color:#b7c4bc;font-size:14px}.bl-b small{font:400 11px var(--mono);color:var(--mu)}@media(max-width:800px){#blog .bl-g{grid-template-columns:1fr}}';
+    document.head.appendChild(st);
+    var cards=ps.map(function(p){
+      var t=String(p.tags||'').split(',')[0].trim();
+      var d=new Date(p.published_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+      return '<a class="bl-c" href="/blog/'+esc(p.slug)+'"><div class="bl-i">'+(p.cover_url?'<img src="'+esc(p.cover_url)+'" alt="'+esc(p.title)+'" loading="lazy">':'')+'</div><div class="bl-b">'+(t?'<span>'+esc(t)+'</span>':'')+'<h3>'+esc(p.title)+'</h3><p>'+esc(p.excerpt)+'</p><small>'+d+' · '+(p.read_minutes||1)+' min read</small></div></a>';
+    }).join('');
+    var s=document.createElement('section');s.id='blog';
+    s.innerHTML='<div class="wrap"><p class="lab">Blog</p><h2>LATEST <em>ARTICLES</em></h2><div class="bl-g">'+cards+'</div><a class="bt" href="/blog">View all articles →</a></div>';
+    var c=document.getElementById('contact');c.parentNode.insertBefore(s,c);
+  });
+})();
+</script>
 <script>
 (function(){
   if(!window.SUPABASE_URL||window.SUPABASE_URL.includes('YOUR_PROJECT'))return;

@@ -98,6 +98,17 @@ main{padding:26px 28px 60px;background:repeating-linear-gradient(90deg,rgba(255,
 .ic{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--ln);background:transparent;border-radius:6px;cursor:pointer;color:var(--mu)}
 .ic:hover{color:var(--tx);border-color:#2e6a49}.ic.d:hover{color:var(--red);border-color:var(--redd)}
 .ic svg{width:16px;height:16px}
+.ic{text-decoration:none}
+.dr.wide{width:min(900px,100%)}
+.aib{background:var(--pn2);border:1px solid var(--ln);border-left:4px solid var(--gold);border-radius:8px;padding:16px;margin-bottom:22px}.aib b{display:block;font-size:15px}.aib small{display:block;color:var(--mu);margin:2px 0 12px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.r2 .in{margin-bottom:10px}.aibtn{display:flex;gap:10px;flex-wrap:wrap}
+.seoc{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:16px;margin:8px 0 10px}.seoc h5{margin:0 0 8px;font-size:15px}
+.sbar{height:10px;background:var(--bg);border-radius:99px;overflow:hidden;margin-bottom:12px}.sbar i{display:block;height:100%;border-radius:99px}
+.seoc ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13px}.seoc li:before{content:"\2715";color:var(--red);margin-right:8px}.seoc li.ok:before{content:"\2713";color:var(--ok)}.seoc li.ok{color:var(--mu)}
+.tbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.tbar button{background:var(--pn2);border:1px solid var(--ln);border-radius:6px;padding:6px 11px;font-size:13px;cursor:pointer;color:var(--tx)}.tbar button:hover{border-color:#2e6a49}.tbar .sp{flex:1}
+textarea.mdt{min-height:340px;font:400 14px/1.7 ui-monospace,Consolas,monospace}
+.pvw{min-height:340px;background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:20px;margin-bottom:16px;font-size:15px;line-height:1.75}
+.pvw h2,.pvw h3,.pvw h4{margin:18px 0 8px}.pvw img{max-width:100%;border-radius:6px}.pvw blockquote{border-left:3px solid var(--red);margin:14px 0;padding:2px 16px;background:var(--pn)}.pvw code{background:var(--pn2);padding:1px 5px;border-radius:4px}.pvw pre{background:var(--pn);padding:12px;border-radius:6px;overflow:auto}.pvw a{color:var(--gold)}
 .empty{padding:46px 20px;text-align:center;color:var(--mu)}.empty b{display:block;color:var(--tx);font-size:16px;margin-bottom:4px}
 /* drawer */
 .ov{position:fixed;inset:0;background:rgba(2,6,4,.65);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}.ov.open{opacity:1;pointer-events:auto}
@@ -180,6 +191,7 @@ const ICON = {
   skills:ico('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
   services:ico('<path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>'),
   testimonials:ico('<path d="M4 5h16v11H9l-5 4z"/>'),
+  blog_posts:ico('<path d="M4 4h12v16H4zM16 8h4v10a2 2 0 01-2 2h-2M8 8h4M8 12h4M8 16h4"/>'),
   messages:ico('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>')
 };
 const GROUP = {crk:'Cricket',ai:'AI tools',dev:'Development',mk:'Marketing and video',bz:'Business'};
@@ -195,6 +207,7 @@ const T = {
   skills:{label:'Skills',one:'skill',desc:'Words in the skills cloud. Size sets how large each word appears.',title:'name',sub:'category',order:'category',f:[['name','Skill name'],['category','Group','select',GOPT],['color','Color','text','Hex value, for example #8fd0ff.'],['size','Size','number','Between 12 and 26.']]},
   services:{label:'Services',one:'service',desc:'What you offer, shown in the What I do section.',title:'title',sub:'description',order:'display_order',f:[['title','Title'],['description','Description','textarea'],['display_order','Order','number','Lowest number appears first.']]},
   testimonials:{label:'Testimonials',one:'testimonial',desc:'Quotes from clients, coaches and teammates. The section appears on the site once you add one.',title:'name',sub:'quote',badge:'role',order:'display_order',f:[['name','Name'],['role','Role or company'],['quote','Quote','textarea'],['display_order','Order','number','Lowest number appears first.']]},
+  blog_posts:{label:'Blog',one:'post',desc:'Write articles for your Blog page. Drafts stay private until you set the status to Published.',title:'title',sub:'excerpt',order:'published_at',newest:true,wide:true,f:[['title','Title (becomes the H1 of the article)'],['slug','URL slug','text','Used in the post link, for example my-first-post.'],['focus_keyword','Focus keyword','text','The main phrase you want to rank for.'],['seo_title','SEO title','text','Shown on Google. Aim for 30 to 60 characters. Leave empty to use the title.'],['meta_description','Meta description','textarea'],['excerpt','Short summary','textarea'],['cover_url','Cover image','image'],['tags','Tags','text','Separate with commas, for example cricket, fast bowling.'],['published','Status','select',[['false','Draft (private)'],['true','Published (public)']]],['published_at','Publish date','datetime'],['content','Article','markdown']]},
   messages:{label:'Messages',one:'message',desc:'Messages sent through your contact form.',title:'name',sub:'message',badge:'email',order:'created_at',newest:true,readonly:true,view:true,f:[]}
 };
 const NAVK = ['dashboard', ...Object.keys(T)];
@@ -248,7 +261,7 @@ async function dash(){
     sb.from('messages').select('*',{count:'exact',head:true}).eq('is_read',false)]);
   const prof = (p.data && p.data[0]) || {}, F = ['name','from_location','role','company','program','institution','interests','email','resume_url','linkedin_url','youtube_url','instagram_url'];
   const filled = F.filter(k => String(prof[k] ?? '').trim()).length, pct = Math.round(filled / F.length * 100), C = 2 * Math.PI * 52;
-  const items = [['Projects',cnt.projects,'#ef5a50'],['Services',cnt.services,'#8fd0ff'],['Experience',cnt.experience,'#dbb96b'],['Awards',cnt.awards,'#5fd39a'],['Skills',cnt.skills,'#dfe6f2']], mx = Math.max(1, ...items.map(i => i[1] || 0));
+  const items = [['Blog posts',cnt.blog_posts,'#dbb96b'],['Projects',cnt.projects,'#ef5a50'],['Services',cnt.services,'#8fd0ff'],['Experience',cnt.experience,'#5fd39a'],['Awards',cnt.awards,'#ffd36b'],['Skills',cnt.skills,'#dfe6f2']], mx = Math.max(1, ...items.map(i => i[1] || 0));
   const gs = Object.keys(GROUP).map(g => [g, (s.data || []).filter(x => x.category === g).length]), gm = Math.max(1, ...gs.map(x => x[1]));
   const lv = ['#ef5a50','#dbb96b','#5fd39a'];
   $('dash').innerHTML = `
@@ -260,7 +273,7 @@ async function dash(){
     <div class="bars">${gs.map(x => `<div style="height:${x[1]/gm*100}%;background:${GCOL[x[0]]}"><span>${x[1]}</span></div>`).join('')}</div>
     <div class="lab">${gs.map(x => `<span>${esc(GROUP[x[0]].split(' ')[0])}</span>`).join('')}</div></div>
   <div class="c"><h4 class="bb">Quick actions</h4><small>Jump straight to a new entry</small>
-    <ul class="qa">${[['projects','Add a project','#ef5a50'],['awards','Add an award','#dbb96b'],['experience','Add an experience','#5fd39a'],['skills','Add a skill','#8fd0ff']].map(x => `<li style="--q:${x[2]}"><button data-q="${x[0]}">${x[1]}</button></li>`).join('')}</ul></div>
+    <ul class="qa">${[['blog_posts','Write a blog post','#ef5a50'],['projects','Add a project','#dbb96b'],['awards','Add an award','#5fd39a'],['skills','Add a skill','#8fd0ff']].map(x => `<li style="--q:${x[2]}"><button data-q="${x[0]}">${x[1]}</button></li>`).join('')}</ul></div>
   <div class="c"><h4 class="bb">Messages</h4><small>Sent through your contact form</small>
     <div class="big">${cnt.messages ?? 0}<span>${m.count || 0} unread</span></div><div><button class="btn" data-q="messages" data-n="1">Open messages</button></div></div>
   <div class="c"><h4 class="bb">Latest awards</h4><small>First three in your scoreboard</small>
@@ -272,10 +285,10 @@ function renderList(){
   const view = rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
   if(!view.length){ $('list').innerHTML = rows.length ? `<div class="empty"><b>No matches</b>Try a different search.</div>` : `<div class="empty"><b>No ${c.label.toLowerCase()} yet</b>${c.readonly ? 'Messages will show up here.' : 'Use the button above to add your first ' + c.one + '.'}</div>`; return; }
   $('list').innerHTML = view.map(r => {
-    const lead = cur==='messages' ? (r.is_read===false ? '<span class="dot" style="background:var(--red)"></span>' : '<span class="dot" style="background:var(--ln)"></span>') : r.image_url ? `<img class="th" src="${esc(r.image_url)}" alt="">` : (cur==='skills' ? `<span class="dot" style="background:${esc(r.color||'#888')}"></span>` : '');
+    const lead = cur==='messages' ? (r.is_read===false ? '<span class="dot" style="background:var(--red)"></span>' : '<span class="dot" style="background:var(--ln)"></span>') : (r.image_url || r.cover_url) ? `<img class="th" src="${esc(r.image_url || r.cover_url)}" alt="">` : (cur==='skills' ? `<span class="dot" style="background:${esc(r.color||'#888')}"></span>` : '');
     const sub = cur==='skills' ? (GROUP[r.category] || r.category) : r[c.sub];
-    return `<div class="row">${lead}<div class="rm"><b>${esc(r[c.title])}</b><span>${esc(sub)}</span></div>${c.badge && r[c.badge] ? `<span class="bd">${esc(r[c.badge])}</span>` : ''}
-    <div class="ra">${c.view ? `<button class="ic" data-v="${r.id}" aria-label="Open">${EYE}</button>` : ''}${c.readonly ? '' : `<button class="ic" data-e="${r.id}" aria-label="Edit">${PEN}</button>`}${c.single ? '' : `<button class="ic d" data-d="${r.id}" aria-label="Delete">${BIN}</button>`}</div></div>`;
+    return `<div class="row">${lead}<div class="rm"><b>${esc(r[c.title])}</b><span>${esc(sub)}</span></div>${cur==='blog_posts' ? `<span class="bd" style="${r.published ? '' : 'color:var(--mu);border-color:var(--ln);background:none'}">${r.published ? 'Published' : 'Draft'}</span>` : (c.badge && r[c.badge] ? `<span class="bd">${esc(r[c.badge])}</span>` : '')}
+    <div class="ra">${(cur==='blog_posts' && r.published) ? `<a class="ic" href="/blog/${esc(r.slug)}" target="_blank" rel="noopener" aria-label="View post">${EYE}</a>` : ''}${c.view ? `<button class="ic" data-v="${r.id}" aria-label="Open">${EYE}</button>` : ''}${c.readonly ? '' : `<button class="ic" data-e="${r.id}" aria-label="Edit">${PEN}</button>`}${c.single ? '' : `<button class="ic d" data-d="${r.id}" aria-label="Delete">${BIN}</button>`}</div></div>`;
   }).join('');
   $('list').querySelectorAll('[data-v]').forEach(b => b.onclick = () => viewMsg(rows.find(r => r.id === b.dataset.v)));
   $('list').querySelectorAll('[data-e]').forEach(b => b.onclick = () => openForm(rows.find(r => r.id === b.dataset.e)));
@@ -283,17 +296,96 @@ function renderList(){
 }
 $('q').oninput = renderList;
 
+function md(src){
+  var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
+  var safe=function(u){return /^(https?:\/\/|\/|#|mailto:)/i.test(u)?u.replace(/"/g,'%22'):'#'};
+  var inl=function(s){return esc(s)
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,function(m,a,u){return '<img src="'+safe(u)+'" alt="'+a+'" loading="lazy">'})
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,function(m,t,u){return '<a href="'+safe(u)+'" target="_blank" rel="noopener">'+t+'</a>'})
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>')};
+  var ids={},hid=function(t){var s=String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'section';if(ids[s]){ids[s]++;s+='-'+ids[s]}else ids[s]=1;return s};
+  var L=String(src||'').replace(/\r/g,'').split('\n'),o='',i=0,r;
+  var blk=function(l){return /^(#{1,4}\s|>|```|\s*[-*]\s+|\s*\d+\.\s+|(-{3,}|\*{3,})\s*$)/.test(l)};
+  while(i<L.length){
+    var l=L[i];
+    if(!l.trim()){i++;continue}
+    if(/^```/.test(l)){var b=[];i++;while(i<L.length&&!/^```/.test(L[i]))b.push(L[i++]);i++;o+='<pre><code>'+esc(b.join('\n'))+'</code></pre>';continue}
+    if((r=l.match(/^(#{1,4})\s+(.*)$/))){var n=Math.min(r[1].length+1,4);o+='<h'+n+' id="'+hid(r[2])+'">'+inl(r[2])+'</h'+n+'>';i++;continue}
+    if(/^(-{3,}|\*{3,})\s*$/.test(l)){o+='<hr>';i++;continue}
+    if(/^>/.test(l)){var q=[];while(i<L.length&&/^>/.test(L[i]))q.push(L[i++].replace(/^>\s?/,''));o+='<blockquote><p>'+inl(q.join(' '))+'</p></blockquote>';continue}
+    if(/^\s*[-*]\s+/.test(l)){o+='<ul>';while(i<L.length&&/^\s*[-*]\s+/.test(L[i]))o+='<li>'+inl(L[i++].replace(/^\s*[-*]\s+/,''))+'</li>';o+='</ul>';continue}
+    if(/^\s*\d+\.\s+/.test(l)){o+='<ol>';while(i<L.length&&/^\s*\d+\.\s+/.test(L[i]))o+='<li>'+inl(L[i++].replace(/^\s*\d+\.\s+/,''))+'</li>';o+='</ol>';continue}
+    var p=[];while(i<L.length&&L[i].trim()&&!blk(L[i]))p.push(L[i++]);
+    if(!p.length){p.push(L[i++])}
+    o+='<p>'+inl(p.join(' '))+'</p>';
+  }
+  return o;
+}
+
+const slugify = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80);
+const toLocal = iso => { const d = iso ? new Date(iso) : new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,16); };
+function wrapSel(ta, a, b, ph){
+  const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s,e) || ph;
+  ta.setRangeText(a + sel + b, s, e, 'end'); ta.focus(); ta.dispatchEvent(new Event('input'));
+}
+function lineSel(ta, pre){
+  const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s,e) || 'Text';
+  ta.setRangeText(sel.split('\n').map(l => pre + l).join('\n'), s, e, 'end'); ta.focus();
+}
+async function callAI(body){
+  const { data, error } = await sb.functions.invoke('ai-writer', { body });
+  if(error){ let m = error.message; try{ const j = await error.context.json(); m = j.error || m; }catch(e){} throw new Error(m); }
+  if(data && data.error) throw new Error(data.error);
+  return data;
+}
+function seoCheck(){
+  const g = id => ($('f_'+id) ? $('f_'+id).value : '');
+  const title = g('title'), st = g('seo_title') || title, md_ = g('meta_description'), kw = g('focus_keyword').trim().toLowerCase(), body = g('content'), slug = g('slug');
+  const words = body.trim() ? body.trim().split(/\s+/).length : 0, heads = (body.match(/^#{1,2}\s+.+$/gm) || []).length;
+  const first = body.split(/\s+/).slice(0,120).join(' ').toLowerCase(), headText = (body.match(/^#{1,3}\s+.+$/gm) || []).join(' ').toLowerCase();
+  const imgs = body.match(/!\[[^\]]*\]\([^)]*\)/g) || [];
+  const C = [
+    [st.length >= 30 && st.length <= 60, 'SEO title is 30 to 60 characters (now ' + st.length + ')'],
+    [md_.length >= 120 && md_.length <= 160, 'Meta description is 120 to 160 characters (now ' + md_.length + ')'],
+    [!!g('excerpt').trim(), 'Short summary is written'],
+    [!!slug && slug.length <= 60, 'URL slug is set and not too long'],
+    [words >= 600, 'Article has at least 600 words (now ' + words + ')'],
+    [heads >= 3, 'At least 3 section headings (now ' + heads + ')'],
+    [!!g('cover_url').trim(), 'Cover image is added'],
+    [/\]\((https?:\/\/|\/)/.test(body.replace(/!\[[^\]]*\]\([^)]*\)/g,'')), 'Article has at least one link'],
+    [!!g('tags').trim(), 'Tags are added'],
+    [!/\[Add your/i.test(body), 'No [Add your ...] placeholders left in the text']
+  ];
+  if(imgs.length) C.push([imgs.every(i => !/^!\[\]/.test(i)), 'Every image inside the article has a description (alt text)']);
+  if(kw){ C.push([st.toLowerCase().includes(kw), 'Focus keyword is in the SEO title'], [md_.toLowerCase().includes(kw), 'Focus keyword is in the meta description'], [first.includes(kw), 'Focus keyword is in the first paragraph'], [headText.includes(kw), 'Focus keyword is in a heading']); }
+  else C.push([false, 'Add a focus keyword']);
+  const n = C.filter(x => x[0]).length, score = Math.round(n / C.length * 100), col = score >= 80 ? '#5fd39a' : score >= 50 ? '#dbb96b' : '#ef5a50';
+  const el = $('seochk'); if(!el) return;
+  el.innerHTML = `<div class="seoc"><h5>SEO score: ${score}/100</h5><div class="sbar"><i style="width:${score}%;background:${col}"></i></div><ul>${C.map(x => `<li class="${x[0] ? 'ok' : ''}">${esc(x[1])}</li>`).join('')}</ul></div>`;
+}
 function openForm(row){
-  editing = row || null; const c = T[cur]; $('save').hidden = false; $('cancel').textContent = 'Cancel';
+  $('fields').oninput = null; editing = row || null; const c = T[cur]; $('dr').classList.toggle('wide', !!c.wide); $('save').hidden = false; $('cancel').textContent = 'Cancel';
   $('dt').textContent = (row ? 'Edit ' : 'New ') + c.one;
   $('fields').innerHTML = c.f.map(([k,l,t,x]) => {
-    const v = row ? (row[k] ?? '') : '', hint = (t==='number'||t==='text') && x ? `<div class="hint">${esc(x)}</div>` : '';
+    let v = row ? (row[k] ?? '') : ''; if(k === 'published') v = String(!!(row && row.published)); if(t === 'datetime') v = toLocal(row ? row.published_at : null);
+    const hint = (t==='number'||t==='text') && x ? `<div class="hint">${esc(x)}</div>` : '';
     if(t === 'textarea') return `<label for="f_${k}">${l}</label><textarea class="in" id="f_${k}">${esc(v)}</textarea>`;
     if(t === 'select') return `<label for="f_${k}">${l}</label><select class="in" id="f_${k}">${x.map(o => `<option value="${o[0]}" ${o[0]===v?'selected':''}>${o[1]}</option>`).join('')}</select>`;
     if(t === 'image') return `<label>${l}</label><img class="pv" id="pv_${k}" src="${esc(v)}" alt="" ${v?'':'hidden'}><input class="in" type="file" id="up_${k}" accept="image/*" style="margin-bottom:8px"><input class="in" id="f_${k}" value="${esc(v)}" placeholder="Or paste an image URL">`;
+    if(t === 'datetime') return `<label for="f_${k}">${l}</label><input class="in" id="f_${k}" type="datetime-local" value="${esc(v)}">`;
+    if(t === 'markdown') return `<label>${l}</label><div class="tbar"><button type="button" data-m="h2">Heading</button><button type="button" data-m="h3">Subheading</button><button type="button" data-m="b"><b>B</b></button><button type="button" data-m="i"><i>I</i></button><button type="button" data-m="link">Link</button><button type="button" data-m="ul">List</button><button type="button" data-m="quote">Quote</button><button type="button" data-m="img">Image</button><span class="sp"></span><button type="button" id="mdtog">Preview</button><input type="file" id="mdimg" accept="image/*" hidden></div><textarea class="in mdt" id="f_${k}">${esc(v)}</textarea><div class="pvw" id="mdpv" hidden></div><div class="hint" style="margin-top:-6px">Tip: type # for a big heading, ** around words for bold. Use the buttons above for the rest.</div>`;
     if(t === 'pdf') return `<label>${l}</label><input class="in" type="file" id="up_${k}" accept="application/pdf" style="margin-bottom:8px"><input class="in" id="f_${k}" value="${esc(v)}" placeholder="Upload a PDF or paste its link">`;
     return `<label for="f_${k}">${l}</label><input class="in" id="f_${k}" type="${t==='number'?'number':'text'}" value="${esc(v)}" ${hint?'style="margin-bottom:6px"':''}>${hint}`;
   }).join('');
+  if(cur === 'blog_posts'){
+    $('fields').innerHTML = `<div class="aib"><b>AI writing assistant</b><small>Get a first draft or SEO details, then edit them in your own words. Replace every [Add your ...] note with your real experience.</small>
+      <input class="in" id="ai_topic" placeholder="Topic, for example: How fast bowlers can build stamina">
+      <div class="r2"><input class="in" id="ai_kw" placeholder="Focus keyword (optional)"><select class="in" id="ai_tone"><option>Friendly and professional</option><option>Motivational</option><option>Technical and detailed</option><option>Simple and casual</option></select>
+      <select class="in" id="ai_lang"><option>English</option><option>Hinglish</option><option>Hindi</option></select><select class="in" id="ai_len"><option value="600">About 600 words</option><option value="900" selected>About 900 words</option><option value="1200">About 1200 words</option></select></div>
+      <div class="aibtn"><button type="button" class="btn pri" id="ai_draft">Write draft with AI</button><button type="button" class="btn" id="ai_seo">Generate SEO details</button></div><div class="hint" id="ai_msg" style="margin:10px 0 0"></div></div>` + $('fields').innerHTML + '<div id="seochk"></div>';
+  }
   c.f.filter(x => x[2] === 'image' || x[2] === 'pdf').forEach(([k]) => {
     $('up_'+k).onchange = async e => {
       const file = e.target.files[0]; if(!file) return;
@@ -305,6 +397,53 @@ function openForm(row){
       $('f_'+k).value = url; if($('pv_'+k)){ $('pv_'+k).src = url; $('pv_'+k).hidden = false; } toast('File uploaded. Now press Save changes.');
     };
   });
+  if(cur === 'blog_posts'){
+    let touched = !!(row && row.slug);
+    $('f_slug').oninput = () => { touched = true; };
+    $('f_title').oninput = () => { if(!touched) $('f_slug').value = slugify($('f_title').value); };
+    const ta = $('f_content'), pv = $('mdpv'), tog = $('mdtog');
+    $('fields').querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+      const m = b.dataset.m;
+      if(m === 'h2') lineSel(ta, '# '); else if(m === 'h3') lineSel(ta, '## ');
+      else if(m === 'b') wrapSel(ta, '**', '**', 'bold text'); else if(m === 'i') wrapSel(ta, '*', '*', 'italic text');
+      else if(m === 'link') wrapSel(ta, '[', '](https://)', 'link text');
+      else if(m === 'ul') lineSel(ta, '- '); else if(m === 'quote') lineSel(ta, '> ');
+      else if(m === 'img') $('mdimg').click();
+    });
+    $('mdimg').onchange = async e => {
+      const file = e.target.files[0]; if(!file) return; toast('Uploading image...');
+      const path = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+      const { error } = await sb.storage.from('portfolio').upload(path, file);
+      if(error){ toast('Upload failed: ' + error.message, true); return; }
+      const url = sb.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
+      wrapSel(ta, '\n\n![', '](' + url + ')\n\n', 'describe the image'); toast('Image added to the article');
+    };
+    const setV = (id, v) => { if(v != null && String(v).trim() && $('f_'+id)) $('f_'+id).value = String(v).trim(); };
+    const busyAI = (on, msg) => { $('ai_draft').disabled = on; $('ai_seo').disabled = on; $('ai_msg').textContent = msg || ''; };
+    $('ai_draft').onclick = async () => {
+      const topic = $('ai_topic').value.trim(); if(!topic){ toast('Enter a topic first', true); return; }
+      if(ta.value.trim() && !confirm('Replace the current article text with a new AI draft?')) return;
+      busyAI(true, 'Writing your draft. This takes 10 to 30 seconds...');
+      try{
+        const r = await callAI({ mode:'draft', topic, keyword:$('ai_kw').value.trim(), tone:$('ai_tone').value, language:$('ai_lang').value, words:+$('ai_len').value });
+        ta.value = r.content || ''; if(!$('f_title').value.trim() && r.title){ $('f_title').value = r.title; $('f_title').dispatchEvent(new Event('input')); }
+        if(!$('f_focus_keyword').value.trim()) setV('focus_keyword', $('ai_kw').value);
+        busyAI(false, 'Draft ready. Review it, add your real experience where marked, then press Generate SEO details.'); seoCheck();
+      }catch(e){ busyAI(false, ''); toast(e.message, true); }
+    };
+    $('ai_seo').onclick = async () => {
+      if(!ta.value.trim() && !$('f_title').value.trim()){ toast('Write a title or some text first', true); return; }
+      busyAI(true, 'Creating SEO details...');
+      try{
+        const r = await callAI({ mode:'seo', title:$('f_title').value, content:ta.value, keyword:$('f_focus_keyword').value || $('ai_kw').value });
+        setV('seo_title', r.seo_title); setV('meta_description', r.meta_description); setV('excerpt', r.excerpt); setV('tags', r.tags); setV('focus_keyword', r.focus_keyword);
+        if(!touched && r.slug){ $('f_slug').value = slugify(r.slug); }
+        busyAI(false, 'SEO details filled in. Check them and edit if needed.'); seoCheck();
+      }catch(e){ busyAI(false, ''); toast(e.message, true); }
+    };
+    $('fields').oninput = seoCheck; seoCheck();
+    tog.onclick = () => { const on = pv.hidden; pv.hidden = !on; ta.hidden = on; tog.textContent = on ? 'Edit' : 'Preview'; if(on) pv.innerHTML = md(ta.value) || '<p style="color:var(--mu)">Nothing to preview yet.</p>'; };
+  }
   $('ov').classList.add('open'); $('dr').classList.add('open');
   const first = $('fields').querySelector('input:not([type=file]),textarea,select'); if(first) setTimeout(() => first.focus(), 250);
 }
@@ -325,10 +464,18 @@ addEventListener('keydown', e => { if(e.key === 'Escape') closeDrawer(); });
 $('save').onclick = async () => {
   if(busy) return; const c = T[cur], obj = {};
   c.f.forEach(([k,,t]) => { const v = $('f_'+k).value; obj[k] = t === 'number' ? (v === '' ? 0 : Number(v)) : v; });
+  if(cur === 'blog_posts'){
+    obj.slug = slugify(obj.slug || obj.title);
+    if(!obj.title.trim() || !obj.slug){ toast('Please add a title for the post', true); return; }
+    obj.published = obj.published === 'true';
+    obj.published_at = obj.published_at ? new Date(obj.published_at).toISOString() : new Date().toISOString();
+    obj.updated_at = new Date().toISOString();
+    obj.read_minutes = Math.max(1, Math.round(obj.content.trim().split(/\s+/).filter(Boolean).length / 200));
+  }
   busy = true; $('save').disabled = true;
   const { error } = editing ? await sb.from(cur).update(obj).eq('id', editing.id) : await sb.from(cur).insert(obj);
   busy = false; $('save').disabled = false;
-  if(error){ toast('Could not save: ' + error.message, true); return; }
+  if(error){ toast(error.code === '23505' ? 'This URL slug is already used. Please change the slug.' : 'Could not save: ' + error.message, true); return; }
   toast('Changes saved'); await go(cur);
 };
 function del(r){ pending = r; $('dh4').textContent = 'Delete "' + r[T[cur].title] + '"?'; $('dlg').showModal(); }
