@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blog | Punit Kundu</title>
+<meta name="description" content="Articles by Punit Kundu on cricket and fast bowling, AI-assisted development, video editing and digital marketing.">
+<link rel="canonical" href="https://punit-kundu.vercel.app/blog">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#050f0a">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Punit Kundu">
+<meta property="og:title" content="Blog | Punit Kundu">
+<meta property="og:description" content="Articles by Punit Kundu on cricket and fast bowling, AI-assisted development, video editing and digital marketing.">
+<meta property="og:url" content="https://punit-kundu.vercel.app/blog">
+<meta property="og:image" content="https://punit-kundu.vercel.app/assets/profile-blazer.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23c9302a'/%3E%3Cpath d='M22 22c14 14 14 42 0 56M78 22c-14 14-14 42 0 56' fill='none' stroke='%23fff' stroke-width='5' stroke-dasharray='8 7'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050f0a;--pn:#0a1c13;--pn2:#0f2a1c;--ln:#1b3d2b;--tx:#eef3ef;--mu:#8fa398;--gold:#dbb96b;--red:#c9302a;--red2:#ef5a50;--bb:'Bebas Neue',Impact,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg) repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 70px,transparent 70px 140px);color:var(--tx);font:400 15px/1.6 Inter,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1040px;margin:0 auto;padding:0 22px}.narrow{max-width:760px}
+#sp{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,#c9302a,#dbb96b);z-index:60}
+.top{position:sticky;top:0;z-index:50;display:flex;justify-content:space-between;align-items:center;padding:14px 22px;background:rgba(5,15,10,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+.logo{font:400 26px var(--bb);letter-spacing:.06em}.logo em{font-style:normal;color:var(--red2)}
+.top nav{display:flex;gap:22px;font:400 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mu)}
+.top nav a:hover,.top nav a.on{color:var(--tx)}
+.lab{font:500 11px var(--mono);letter-spacing:.3em;color:var(--gold);text-transform:uppercase;margin:0 0 8px}
+h1{font:400 clamp(48px,10vw,88px)/.95 var(--bb);letter-spacing:.02em;margin:0 0 16px}h1 em{font-style:normal;color:var(--red2)}
+.hd{padding:70px 0 26px}.hd p{color:var(--mu);max-width:36em;margin:0}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:26px 0 30px}
+.ctl input{flex:1;min-width:200px;max-width:320px;background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:10px 14px;color:var(--tx);font:inherit}
+.ctl input:focus{outline:0;border-color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--ln);background:var(--pn);color:#c3cfc8;border-radius:99px;padding:7px 14px;font:400 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.chips button.on{background:var(--tx);color:#06130d;border-color:var(--tx)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;padding-bottom:70px}
+.card{display:flex;flex-direction:column;background:var(--pn);border:1px solid var(--ln);border-radius:8px;overflow:hidden;transition:transform .25s,border-color .25s}
+.card:hover{transform:translateY(-5px);border-color:#2e6a49}
+.card .im{aspect-ratio:16/9;background:radial-gradient(circle at 30% 30%,#3a1411,#0f2a1c);position:relative;overflow:hidden}
+.card .im img{width:100%;height:100%;object-fit:cover;display:block}
+.card .bd{padding:18px 20px 22px;display:flex;flex-direction:column;gap:8px;flex:1}
+.tg{font:500 10px var(--mono);letter-spacing:.2em;color:var(--gold);text-transform:uppercase}
+.card h2{font:400 28px/1.05 var(--bb);letter-spacing:.03em;margin:0}
+.card p{margin:0;color:#b7c4bc;font-size:14px;flex:1}
+.mt{font:400 11px var(--mono);letter-spacing:.08em;color:var(--mu)}
+.empty{padding:60px 0 90px;text-align:center;color:var(--mu)}
+/* post */
+.art{padding:50px 0 30px}
+.back{display:inline-block;font:400 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mu);margin-bottom:26px}.back:hover{color:var(--gold)}
+.art h1{font-size:clamp(42px,8vw,72px);margin:10px 0 18px}
+.art .meta{display:flex;flex-wrap:wrap;gap:6px 16px;font:400 12px var(--mono);letter-spacing:.08em;color:var(--mu);margin-bottom:28px}
+.cover{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--ln);margin:0 0 36px;box-shadow:0 0 50px rgba(255,240,190,.08)}
+.prose{font-size:17px;line-height:1.85;color:#d8e2db}
+.prose h2{font:400 clamp(34px,6vw,46px)/1.05 'Bebas Neue',Impact,sans-serif;letter-spacing:.03em;color:var(--tx);margin:42px 0 12px}
+.prose h3{font:400 30px/1.1 'Bebas Neue',Impact,sans-serif;letter-spacing:.03em;color:var(--gold);margin:32px 0 10px}
+.prose h4{font:600 18px Inter,sans-serif;color:var(--tx);margin:26px 0 8px}
+.prose p{margin:0 0 20px}.prose a{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+.prose ul,.prose ol{margin:0 0 20px;padding-left:24px}.prose li{margin-bottom:8px}
+.prose img{display:block;max-width:100%;height:auto;border-radius:8px;border:1px solid var(--ln);margin:26px 0}
+.prose blockquote{margin:26px 0;padding:6px 22px;border-left:4px solid var(--red);background:var(--pn);border-radius:0 8px 8px 0}.prose blockquote p{margin:12px 0;font-size:19px;color:var(--tx)}
+.prose code{font:400 .9em 'JetBrains Mono',ui-monospace,monospace;background:var(--pn2);padding:2px 6px;border-radius:4px}
+.prose pre{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:16px;overflow:auto;margin:0 0 20px}.prose pre code{background:none;padding:0}
+.prose hr{border:0;border-top:1px dashed #1f4a35;margin:36px 0}
+
+.share{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:40px 0;padding:18px 0;border-top:1px solid var(--ln);border-bottom:1px solid var(--ln);font:400 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.share a,.share button{border:1px solid var(--ln);background:var(--pn);color:var(--tx);border-radius:99px;padding:8px 14px;font:400 11px var(--mono);letter-spacing:.12em;cursor:pointer;text-transform:uppercase}
+.share a:hover,.share button:hover{border-color:var(--gold)}
+.au{display:flex;gap:18px;align-items:center;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:20px;margin-bottom:50px}
+.au img{width:72px;height:72px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:2px dashed var(--red2);padding:2px;flex:none}
+.au b{display:block;font:400 26px var(--bb);letter-spacing:.05em}.au span{color:#b7c4bc;font-size:14px}.au a{color:var(--gold)}
+.prose h2,.prose h3,.prose h4{scroll-margin-top:84px}
+.bc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:400 11px var(--mono);letter-spacing:.1em;color:var(--mu);margin-bottom:26px}.bc a:hover{color:var(--gold)}.bc [aria-current]{color:var(--tx);max-width:42ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toc{background:var(--pn);border:1px solid var(--ln);border-left:4px solid var(--gold);border-radius:8px;padding:18px 22px;margin:0 0 34px}.toc .tt{font:500 11px var(--mono);letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin-bottom:10px}.toc ol{margin:0;padding-left:20px;display:grid;gap:6px}.toc a{color:#c3cfc8}.toc a:hover{color:var(--gold)}
+.rel h2{font:400 38px var(--bb);letter-spacing:.03em;margin:0 0 20px}
+footer{padding:26px 0 40px;text-align:center;font:400 10px var(--mono);letter-spacing:.22em;color:var(--mu);border-top:1px solid var(--ln)}
+@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.top nav{gap:14px}.au{flex-direction:column;text-align:center}}
+</style>
+</head>
+<body>
+<div id="sp"></div>
+<header class="top"><a class="logo" href="/">PUNIT<em>.</em></a><nav aria-label="Main"><a href="/">Home</a><a href="/blog" class="on">Blog</a><a href="/#contact">Contact</a></nav></header>
+<main id="app"><div class="wrap"><p class="empty">Loading...</p></div></main>
+<footer>© 2026 PUNIT KUNDU · ALL RIGHTS RESERVED</footer>
+<noscript><div class="wrap"><p>Please enable JavaScript to read the blog, or visit <a href="/">the portfolio</a>.</p></div></noscript>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+var SITE='https://punit-kundu.vercel.app';
+var sb=supabase.createClient('https://jfkwbegzgjojypflcefx.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impma3diZWd6Z2pvanlwZmxjZWZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0OTMzMDQsImV4cCI6MjExMTA2OTMwNH0.-Xrxu82pnSYD8CC-Dul1Djx7rz6Qyno5pQ0FkgYira4');
+var app=document.getElementById('app');
+var esc=function(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+function md(src){
+  var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
+  var safe=function(u){return /^(https?:\/\/|\/|#|mailto:)/i.test(u)?u.replace(/"/g,'%22'):'#'};
+  var inl=function(s){return esc(s)
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,function(m,a,u){return '<img src="'+safe(u)+'" alt="'+a+'" loading="lazy" referrerpolicy="no-referrer">'})
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,function(m,t,u){return '<a href="'+safe(u)+'" target="_blank" rel="noopener">'+t+'</a>'})
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>')};
+  var ids={},hid=function(t){var s=String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'section';if(ids[s]){ids[s]++;s+='-'+ids[s]}else ids[s]=1;return s};
+  var L=String(src||'').replace(/\r/g,'').split('\n'),o='',i=0,r;
+  var blk=function(l){return /^(#{1,4}\s|>|```|\s*[-*]\s+|\s*\d+\.\s+|(-{3,}|\*{3,})\s*$)/.test(l)};
+  while(i<L.length){
+    var l=L[i];
+    if(!l.trim()){i++;continue}
+    if(/^```/.test(l)){var b=[];i++;while(i<L.length&&!/^```/.test(L[i]))b.push(L[i++]);i++;o+='<pre><code>'+esc(b.join('\n'))+'</code></pre>';continue}
+    if((r=l.match(/^(#{1,4})\s+(.*)$/))){var n=Math.min(r[1].length+1,4);o+='<h'+n+' id="'+hid(r[2])+'">'+inl(r[2])+'</h'+n+'>';i++;continue}
+    if(/^(-{3,}|\*{3,})\s*$/.test(l)){o+='<hr>';i++;continue}
+    if(/^>/.test(l)){var q=[];while(i<L.length&&/^>/.test(L[i]))q.push(L[i++].replace(/^>\s?/,''));o+='<blockquote><p>'+inl(q.join(' '))+'</p></blockquote>';continue}
+    if(/^\s*[-*]\s+/.test(l)){o+='<ul>';while(i<L.length&&/^\s*[-*]\s+/.test(L[i]))o+='<li>'+inl(L[i++].replace(/^\s*[-*]\s+/,''))+'</li>';o+='</ul>';continue}
+    if(/^\s*\d+\.\s+/.test(l)){o+='<ol>';while(i<L.length&&/^\s*\d+\.\s+/.test(L[i]))o+='<li>'+inl(L[i++].replace(/^\s*\d+\.\s+/,''))+'</li>';o+='</ol>';continue}
+    var p=[];while(i<L.length&&L[i].trim()&&!blk(L[i]))p.push(L[i++]);
+    if(!p.length){p.push(L[i++])}
+    o+='<p>'+inl(p.join(' '))+'</p>';
+  }
+  return o;
+}
+
+function setM(name,val,prop){var s='meta['+(prop?'property':'name')+'="'+name+'"]',e=document.head.querySelector(s);if(!e){e=document.createElement('meta');e.setAttribute(prop?'property':'name',name);document.head.appendChild(e)}e.setAttribute('content',val)}
+function canon(u){var e=document.head.querySelector('link[rel=canonical]');if(!e){e=document.createElement('link');e.rel='canonical';document.head.appendChild(e)}e.href=u}
+function seo(o){document.title=o.title;setM('description',o.desc);setM('og:title',o.title,1);setM('og:description',o.desc,1);setM('og:url',o.url,1);setM('og:image',o.img,1);setM('og:type',o.type||'website',1);setM('twitter:title',o.title);setM('twitter:description',o.desc);setM('twitter:image',o.img);if(o.noindex)setM('robots','noindex, follow');canon(o.url)}
+var fd=function(d){return new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})};
+var tags=function(t){return String(t||'').split(',').map(function(x){return x.trim()}).filter(Boolean)};
+var FIELDS='id,title,slug,excerpt,cover_url,tags,published_at,read_minutes';
+
+function card(p){var t=tags(p.tags)[0];return '<a class="card" href="/blog/'+esc(p.slug)+'"><div class="im">'+(p.cover_url?'<img src="'+esc(p.cover_url)+'" alt="'+esc(p.title)+'" loading="lazy" referrerpolicy="no-referrer">':'')+'</div><div class="bd">'+(t?'<span class="tg">'+esc(t)+'</span>':'')+'<h2>'+esc(p.title)+'</h2><p>'+esc(p.excerpt)+'</p><span class="mt">'+fd(p.published_at)+' · '+(p.read_minutes||1)+' min read</span></div></a>'}
+
+function list(){
+  seo({title:'Blog | Punit Kundu',desc:'Articles by Punit Kundu on cricket and fast bowling, AI-assisted development, video editing and digital marketing.',url:SITE+'/blog',img:SITE+'/assets/profile-blazer.jpg'});
+  sb.from('blog_posts').select(FIELDS).eq('published',true).order('published_at',{ascending:false}).then(function(r){
+    var ps=r.data||[];
+    if(ps.length){var bs=document.createElement('script');bs.type='application/ld+json';bs.textContent=JSON.stringify({'@context':'https://schema.org','@type':'Blog',name:'Punit Kundu Blog',url:SITE+'/blog',author:{'@type':'Person',name:'Punit Kundu'},blogPost:ps.map(function(p){return{'@type':'BlogPosting',headline:p.title,url:SITE+'/blog/'+p.slug,datePublished:p.published_at}})});document.head.appendChild(bs)}
+    var all={};ps.forEach(function(p){tags(p.tags).forEach(function(t){all[t]=1})});
+    app.innerHTML='<div class="wrap"><div class="hd"><p class="lab">Blog</p><h1>WRITING <em>&amp; NOTES</em></h1><p>Articles on cricket, building with AI, video and marketing.</p></div>'+
+      (ps.length?'<div class="ctl"><input id="q" type="search" placeholder="Search articles" aria-label="Search articles"><div class="chips" id="ch"></div></div><div class="grid" id="gr"></div>':'<p class="empty">No articles yet. Please check back soon.</p>')+'</div>';
+    if(!ps.length)return;
+    var cur='';var gr=document.getElementById('gr'),q=document.getElementById('q'),ch=document.getElementById('ch');
+    function draw(){var s=q.value.trim().toLowerCase();var v=ps.filter(function(p){return(!cur||tags(p.tags).indexOf(cur)>-1)&&(!s||(p.title+' '+p.excerpt).toLowerCase().indexOf(s)>-1)});gr.innerHTML=v.length?v.map(card).join(''):'<p class="empty" style="grid-column:1/-1">No matching articles.</p>'}
+    var names=['All'].concat(Object.keys(all));
+    ch.innerHTML=names.map(function(n,i){return '<button type="button" data-t="'+(i?esc(n):'')+'" class="'+(i?'':'on')+'">'+esc(n)+'</button>'}).join('');
+    ch.onclick=function(e){var b=e.target.closest('button');if(!b)return;cur=b.dataset.t;[].forEach.call(ch.children,function(x){x.classList.toggle('on',x===b)});draw()};
+    q.oninput=draw;draw();
+  });
+}
+
+function post(slug){
+  sb.from('blog_posts').select('*').eq('slug',slug).eq('published',true).maybeSingle().then(function(r){
+    var p=r.data;
+    if(!p){seo({title:'Article not found | Punit Kundu',desc:'This article could not be found.',url:SITE+'/blog',img:SITE+'/assets/profile-blazer.jpg',noindex:1});
+      app.innerHTML='<div class="wrap narrow"><div class="empty"><h1>NOT <em>FOUND</em></h1><p>This article does not exist or is not published yet.</p><p><a class="back" href="/blog">Back to all articles</a></p></div></div>';return}
+    var url=SITE+'/blog/'+p.slug,img=p.cover_url||SITE+'/assets/profile-blazer.jpg',desc=p.meta_description||p.excerpt||String(p.content).replace(/[#*>`\[\]()!_-]/g,'').slice(0,155);
+    seo({title:(p.seo_title||p.title)+' | Punit Kundu',desc:desc,url:url,img:img,type:'article'});
+    setM('article:published_time',p.published_at,1);setM('article:modified_time',p.updated_at||p.published_at,1);setM('article:author','Punit Kundu',1);setM('og:image:alt',p.title,1);
+    var ld=document.createElement('script');ld.type='application/ld+json';
+    ld.textContent=JSON.stringify({'@context':'https://schema.org','@type':'BlogPosting',headline:p.title,description:desc,image:[img],datePublished:p.published_at,dateModified:p.updated_at||p.published_at,mainEntityOfPage:url,url:url,keywords:tags(p.tags).join(', '),author:{'@type':'Person',name:'Punit Kundu',url:SITE+'/'},publisher:{'@type':'Person',name:'Punit Kundu'}});
+    document.head.appendChild(ld);
+    var bl=document.createElement('script');bl.type='application/ld+json';
+    bl.textContent=JSON.stringify({'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'Home',item:SITE+'/'},{'@type':'ListItem',position:2,name:'Blog',item:SITE+'/blog'},{'@type':'ListItem',position:3,name:p.title,item:url}]});
+    document.head.appendChild(bl);
+    var tg=tags(p.tags);
+    app.innerHTML='<article class="wrap narrow art"><nav class="bc" aria-label="Breadcrumb"><a href="/">Home</a><span>/</span><a href="/blog">Blog</a><span>/</span><span aria-current="page">'+esc(p.title)+'</span></nav>'+(tg[0]?'<div class="tg">'+tg.map(esc).join(' · ')+'</div>':'')+'<h1>'+esc(p.title)+'</h1><div class="meta"><span>By Punit Kundu</span><span>'+fd(p.published_at)+'</span><span>'+(p.read_minutes||1)+' min read</span>'+(new Date(p.updated_at)-new Date(p.published_at)>864e5?'<span>Updated '+fd(p.updated_at)+'</span>':'')+'</div>'+
+      (p.cover_url?'<img class="cover" src="'+esc(p.cover_url)+'" alt="'+esc(p.title)+'" referrerpolicy="no-referrer">':'')+'<div class="toc" id="toc" hidden></div><div class="prose">'+md(p.content)+'</div>'+
+      '<div class="share"><span>Share</span><a target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+url)+'">WhatsApp</a><a target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(url)+'">LinkedIn</a><a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text='+encodeURIComponent(p.title)+'&url='+encodeURIComponent(url)+'">X</a><button type="button" id="cp">Copy link</button></div>'+
+      '<div class="au"><img src="/assets/profile-blazer.jpg" alt="Punit Kundu" width="72" height="72"><div><b>PUNIT KUNDU</b><span>Fast bowler from Kaithal, Haryana, founder of <a href="https://kundu-naturals.vercel.app/" target="_blank" rel="noopener">Kundu Naturals</a>, video editor and AI developer. <a href="/">See my portfolio</a>.</span></div></div>'+
+      '<section class="rel" id="rel"></section></article>';
+    var cp=document.getElementById('cp');cp.onclick=function(){var d=function(){cp.textContent='Copied';setTimeout(function(){cp.textContent='Copy link'},1800)};if(navigator.clipboard)navigator.clipboard.writeText(url).then(d,function(){});else d()};
+    var hs=[].slice.call(document.querySelectorAll('.prose h2'));
+    if(hs.length>=3){var tc=document.getElementById('toc');tc.hidden=false;tc.innerHTML='<div class="tt">In this article</div><ol>'+hs.map(function(h){return '<li><a href="#'+h.id+'">'+esc(h.textContent)+'</a></li>'}).join('')+'</ol>'}
+    sb.from('blog_posts').select(FIELDS).eq('published',true).neq('id',p.id).order('published_at',{ascending:false}).limit(3).then(function(x){var o=x.data||[];if(o.length)document.getElementById('rel').innerHTML='<h2>KEEP READING</h2><div class="grid" style="padding-bottom:0">'+o.map(card).join('')+'</div>'});
+  });
+}
+
+var sp=document.getElementById('sp');addEventListener('scroll',function(){var h=document.documentElement.scrollHeight-innerHeight;sp.style.width=(h>0?scrollY/h*100:0)+'%'},{passive:true});
+var m=location.pathname.match(/^\/blog\/([^\/?#]+)\/?$/);
+if(m)post(decodeURIComponent(m[1]));else list();
+})();
+</script>
+</body>
+</html>
