@@ -78,6 +78,41 @@ create table if not exists testimonials (
   created_at timestamptz default now()
 );
 
+-- Blog posts (Blog section + Blog Agent fields guide)
+-- All 25 fields from extracted/Blog_Agent_Fields_Guide.docx are stored here.
+-- Images are NOT stored in the database; only the image URL is saved (see Part 4 of the guide).
+create table if not exists blog_posts (
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  slug text not null unique,
+  focus_keyword text,
+  seo_title text,
+  meta_description text,
+  excerpt text,
+  content text,
+  category text,
+  tags text,
+  cover_url text,
+  cover_alt text,
+  experience_notes text,
+  target_reader text,
+  language text default 'English',
+  status text default 'draft' check (status in ('draft','scheduled','published')),
+  published boolean default false,
+  published_at timestamptz,
+  updated_at timestamptz default now(),
+  author_name text,
+  read_minutes int default 1,
+  canonical_url text,
+  hide_from_google boolean default false,
+  facts_to_check text,
+  facts_checked boolean default false,
+  internal_links text,
+  headings text,
+  faqs text,
+  created_at timestamptz default now()
+);
+
 -- Messages (Contact form submissions)
 create table if not exists messages (
   id uuid default gen_random_uuid() primary key,
@@ -96,6 +131,7 @@ alter table awards enable row level security;
 alter table experience enable row level security;
 alter table services enable row level security;
 alter table testimonials enable row level security;
+alter table blog_posts enable row level security;
 alter table messages enable row level security;
 
 -- Public read (portfolio frontend)
@@ -118,6 +154,11 @@ create policy "Admin all awards" on awards for all using (auth.uid() is not null
 create policy "Admin all experience" on experience for all using (auth.uid() is not null);
 create policy "Admin all services" on services for all using (auth.uid() is not null);
 create policy "Admin all testimonials" on testimonials for all using (auth.uid() is not null);
+
+-- Public read only published blog posts (frontend blog page)
+create policy "Public read published blog posts" on blog_posts for select using (published = true);
+create policy "Admin all blog_posts" on blog_posts for all using (auth.uid() is not null);
+
 create policy "Admin all messages" on messages for all using (auth.uid() is not null);
 
 -- Seed a default profile row

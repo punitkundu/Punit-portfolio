@@ -207,7 +207,33 @@ const T = {
   skills:{label:'Skills',one:'skill',desc:'Words in the skills cloud. Size sets how large each word appears.',title:'name',sub:'category',order:'category',f:[['name','Skill name'],['category','Group','select',GOPT],['color','Color','text','Hex value, for example #8fd0ff.'],['size','Size','number','Between 12 and 26.']]},
   services:{label:'Services',one:'service',desc:'What you offer, shown in the What I do section.',title:'title',sub:'description',order:'display_order',f:[['title','Title'],['description','Description','textarea'],['display_order','Order','number','Lowest number appears first.']]},
   testimonials:{label:'Testimonials',one:'testimonial',desc:'Quotes from clients, coaches and teammates. The section appears on the site once you add one.',title:'name',sub:'quote',badge:'role',order:'display_order',f:[['name','Name'],['role','Role or company'],['quote','Quote','textarea'],['display_order','Order','number','Lowest number appears first.']]},
-  blog_posts:{label:'Blog',one:'post',desc:'Write articles for your Blog page. Drafts stay private until you set the status to Published.',title:'title',sub:'excerpt',order:'published_at',newest:true,wide:true,f:[['title','Title (becomes the H1 of the article)'],['slug','URL slug','text','Used in the post link, for example my-first-post.'],['focus_keyword','Focus keyword','text','The main phrase you want to rank for.'],['seo_title','SEO title','text','Shown on Google. Aim for 30 to 60 characters. Leave empty to use the title.'],['meta_description','Meta description','textarea'],['excerpt','Short summary','textarea'],['cover_url','Cover image','image'],['tags','Tags','text','Separate with commas, for example cricket, fast bowling.'],['published','Status','select',[['false','Draft (private)'],['true','Published (public)']]],['published_at','Publish date','datetime'],['content','Article','markdown']]},
+  blog_posts:{label:'Blog',one:'post',desc:'Write articles for your Blog page. Follow the Blog Agent Fields Guide: put every fact in "Facts to Check", tick "Facts Checked" before publishing, and keep status as Draft until you are sure.',title:'title',sub:'excerpt',order:'published_at',newest:true,wide:true,f:[
+    ['title','Title (H1 of the article)'],
+    ['slug','URL slug','text','Small letters, numbers and hyphens only. Example: make-portfolio-website.'],
+    ['status','Status','select',[['draft','Draft (private)'],['scheduled','Scheduled (publishes later)'],['published','Published (public)']],'AI drafts are always saved as Draft.'],
+    ['published_at','Publish date','datetime','Leave empty for Draft. For Scheduled, pick the date and time.'],
+    ['focus_keyword','Focus keyword','text','The main phrase readers search for on Google.'],
+    ['language','Language','select',[['English','English'],['Hindi','Hindi'],['Hinglish','Hinglish']],'One language per blog.'],
+    ['target_reader','Target reader','text','One line: who is this blog for. Example: Beginners who know basic HTML.'],
+    ['experience_notes','My experience notes','textarea','3 to 5 true points about what you did and learned. AI will use these.'],
+    ['category','Category','select',GOPT,'Pick exactly one group.'],
+    ['tags','Tags','text','3 to 6 tags, comma separated. Example: cricket, fast bowling.'],
+    ['seo_title','SEO title','text','Shown on Google. 30 to 60 characters. Leave empty to use the title.'],
+    ['meta_description','Meta description','textarea','140 to 160 characters. Tells readers what they will get.'],
+    ['excerpt','Short summary','textarea','Max 200 characters. Shows on the blog list card.'],
+    ['cover_url','Cover image','image','Best size 1200 × 630 px, under 300 KB. Upload or paste a link.'],
+    ['cover_alt','Cover image alt text','text','Short sentence describing the cover image (5 to 15 words).'],
+    ['content','Article','markdown','Write the full blog here. Include your experience notes in at least 2 places.'],
+    ['headings','Headings plan (H2/H3)','text','Heading outline, for example: H2: Projects · H3: About Me. Get this approved before writing.'],
+    ['faqs','FAQs','textarea','3 to 5 questions with answers, one per line as Q: ... A: ....'],
+    ['internal_links','Internal links','text','2 to 3 links to your own published blogs, one per line.'],
+    ['facts_to_check','Facts to check (list)','textarea','Every number, name, date or fact AI wrote — one per line. Tick each after you verify.'],
+    ['facts_checked','Facts checked','select',[['false','No'],['true','Yes']],'Tick Yes only after verifying every fact. Publishing stays locked until ticked.'],
+    ['hide_from_google','Hide from Google','select',[['false','No'],['true','Yes']],'On = noindex. Post stays on the site but does not appear in Google search.'],
+    ['author_name','Author name','text','Shown on every blog with a short author box at the end.'],
+    ['read_minutes','Reading time','number','Auto-calculated from word count (words ÷ 200).'],
+    ['canonical_url','Canonical URL','text','This post\'s own link. Leave empty to use the blog post link.']
+  ]},
   messages:{label:'Messages',one:'message',desc:'Messages sent through your contact form.',title:'name',sub:'message',badge:'email',order:'created_at',newest:true,readonly:true,view:true,f:[]}
 };
 const NAVK = ['dashboard', ...Object.keys(T)];
@@ -287,7 +313,7 @@ function renderList(){
   $('list').innerHTML = view.map(r => {
     const lead = cur==='messages' ? (r.is_read===false ? '<span class="dot" style="background:var(--red)"></span>' : '<span class="dot" style="background:var(--ln)"></span>') : (r.image_url || r.cover_url) ? `<img class="th" src="${esc(r.image_url || r.cover_url)}" alt="">` : (cur==='skills' ? `<span class="dot" style="background:${esc(r.color||'#888')}"></span>` : '');
     const sub = cur==='skills' ? (GROUP[r.category] || r.category) : r[c.sub];
-    return `<div class="row">${lead}<div class="rm"><b>${esc(r[c.title])}</b><span>${esc(sub)}</span></div>${cur==='blog_posts' ? `<span class="bd" style="${r.published ? '' : 'color:var(--mu);border-color:var(--ln);background:none'}">${r.published ? 'Published' : 'Draft'}</span>` : (c.badge && r[c.badge] ? `<span class="bd">${esc(r[c.badge])}</span>` : '')}
+    return `<div class="row">${lead}<div class="rm"><b>${esc(r[c.title])}</b><span>${esc(sub)}</span></div>${cur==='blog_posts' ? (()=>{const s=r.status||(r.published?'published':'draft');const l={draft:'Draft',scheduled:'Scheduled',published:'Published'}[s]||s;const st=s==='published'?'':'color:var(--mu);border-color:var(--ln);background:none';return `<span class="bd" style="${st}">${esc(l)}</span>`;})() : (c.badge && r[c.badge] ? `<span class="bd">${esc(r[c.badge])}</span>` : '')}
     <div class="ra">${(cur==='blog_posts' && r.published) ? `<a class="ic" href="/blog/${esc(r.slug)}" target="_blank" rel="noopener" aria-label="View post">${EYE}</a>` : ''}${c.view ? `<button class="ic" data-v="${r.id}" aria-label="Open">${EYE}</button>` : ''}${c.readonly ? '' : `<button class="ic" data-e="${r.id}" aria-label="Edit">${PEN}</button>`}${c.single ? '' : `<button class="ic d" data-d="${r.id}" aria-label="Delete">${BIN}</button>`}</div></div>`;
   }).join('');
   $('list').querySelectorAll('[data-v]').forEach(b => b.onclick = () => viewMsg(rows.find(r => r.id === b.dataset.v)));
@@ -478,10 +504,13 @@ $('save').onclick = async () => {
   if(cur === 'blog_posts'){
     obj.slug = slugify(obj.slug || obj.title);
     if(!obj.title.trim() || !obj.slug){ toast('Please add a title for the post', true); return; }
-    obj.published = obj.published === 'true';
-    obj.published_at = obj.published_at ? new Date(obj.published_at).toISOString() : new Date().toISOString();
+    obj.published = obj.status === 'published';
+    obj.published_at = obj.published_at ? new Date(obj.published_at).toISOString() : (obj.status === 'published' ? new Date().toISOString() : null);
     obj.updated_at = new Date().toISOString();
-    obj.read_minutes = Math.max(1, Math.round(obj.content.trim().split(/\s+/).filter(Boolean).length / 200));
+    obj.read_minutes = Math.max(1, Math.round((obj.content||'').trim().split(/\s+/).filter(Boolean).length / 200));
+    if(!obj.author_name) obj.author_name = 'Punit Kundu';
+    obj.facts_checked = obj.facts_checked === 'true';
+    obj.hide_from_google = obj.hide_from_google === 'true';
   }
   busy = true; $('save').disabled = true;
   const { error } = editing ? await sb.from(cur).update(obj).eq('id', editing.id) : await sb.from(cur).insert(obj);

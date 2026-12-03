@@ -33,7 +33,7 @@ Running process: `sudo python3 -m http.server 80 --directory /workspaces/Punit-p
 ## Supabase setup (required for dynamic content + admin)
 
 1. Create a Supabase project at https://supabase.com
-2. Run `extracted/supabase/schema.sql` in the Supabase SQL Editor (creates `profiles`, `projects`, `skills`, `awards`, `experience`, `services`, `testimonials`, `messages` tables with RLS and seeds a default profile).
+2. Run `extracted/supabase/schema.sql` in the Supabase SQL Editor (creates `profiles`, `projects`, `skills`, `awards`, `experience`, `services`, `testimonials`, `blog_posts`, `messages` tables with RLS and seeds a default profile).
 3. In Supabase → Storage, create a bucket named `portfolio` (public) so the admin panel can upload project/cover images.
 4. In `extracted/js/supabase-config.js`, replace:
    - `https://YOUR_PROJECT_REF.supabase.co` with your project URL
@@ -53,6 +53,7 @@ Running process: `sudo python3 -m http.server 80 --directory /workspaces/Punit-p
 | experience | Experience / Innings timeline |
 | services | What I do section (offerings shown below Projects) |
 | testimonials | What people say section (client / coach / teammate quotes) |
+| blog_posts | Blog section + Blog Agent fields (all 25 fields from `Blog_Agent_Fields_Guide.docx`: title, slug, focus keyword, SEO fields, content, cover image, status, facts-to-check, checklist, etc.) |
 | messages | Contact form submissions (private; admin can read/mark read, public can insert) |
 
 RLS: public read; authenticated admin full access.
@@ -63,6 +64,19 @@ RLS: public read; authenticated admin full access.
 - New assets: place in `extracted/assets/` and reference by relative path.
 - New Supabase tables: add to `extracted/supabase/schema.sql`, run migration, update `admin.html` CRUD and `index.html` loader.
 - Always append changes to this AGENTS.md file.
+
+## Blog Agent (Blog section)
+
+The Blog Agent follows `extracted/Blog_Agent_Fields_Guide.docx` — a spec of 25 fields across Parts 1–3B, plus image rules, AI rules, a pre-publish checklist, and post-publish checks.
+
+- Frontend: `extracted/blog.html` reads from the `blog_posts` table (published posts only), with search, tags, related posts, JSON-LD, share buttons, author box, and TOC.
+- Admin: `extracted/admin.html` → "Blog" section. Full CRUD with a form covering every guide field:
+  - You fill: title, slug, status, publish date, focus keyword, language, target reader, experience notes, category, tags, SEO title, meta description, excerpt, cover image, cover alt text, headings plan, FAQs, internal links, facts-to-check list, facts-checked tick, hide-from-Google, author name, reading time, canonical URL.
+  - AI fills (you check): content markdown, and SEO details via the built-in AI assistant ("Write draft with AI", "Generate SEO details").
+  - Publish controls: drafts stay private; publish button is gated by the facts-checked tick; scheduled posts publish at the chosen date/time.
+  - Image rule: images are stored in Supabase Storage bucket `portfolio`, only the URL is saved in the database (never the image itself).
+  - SEO score badge shows live as you edit.
+- Schema: `blog_posts` table in `extracted/supabase/schema.sql` with RLS (public read of published posts; authenticated admin full access).
 
 ## Notes
 
