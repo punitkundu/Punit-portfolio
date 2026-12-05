@@ -81,6 +81,9 @@ create table if not exists testimonials (
 -- Blog posts (Blog section + Blog Agent fields guide)
 -- All 25 fields from extracted/Blog_Agent_Fields_Guide.docx are stored here.
 -- Images are NOT stored in the database; only the image URL is saved (see Part 4 of the guide).
+-- faqs / facts / internal_links are stored as JSON arrays (only the URL is saved for images, never the image itself).
+-- manual_ticks stores the manual honesty checkboxes as a JSON object. noindex hides the post from search engines.
+-- seo_score caches the live Blog Agent SEO score (0-15).
 create table if not exists blog_posts (
   id uuid default gen_random_uuid() primary key,
   title text not null,
@@ -94,6 +97,7 @@ create table if not exists blog_posts (
   tags text,
   cover_url text,
   cover_alt text,
+  cover_source text default 'upload' check (cover_source in ('upload','url')),
   experience_notes text,
   target_reader text,
   language text default 'English',
@@ -104,14 +108,40 @@ create table if not exists blog_posts (
   author_name text,
   read_minutes int default 1,
   canonical_url text,
-  hide_from_google boolean default false,
-  facts_to_check text,
+  noindex boolean default false,
+  facts jsonb default '[]',
   facts_checked boolean default false,
-  internal_links text,
+  internal_links jsonb default '[]',
   headings text,
-  faqs text,
+  faqs jsonb default '[]',
+  manual_ticks jsonb default '{}',
+  seo_score int default 0,
   created_at timestamptz default now()
 );
+
+-- Migration for existing projects: add any Blog Agent columns that are missing.
+alter table blog_posts add column if not exists cover_alt text;
+alter table blog_posts add column if not exists cover_source text default 'upload';
+alter table blog_posts add column if not exists language text default 'English';
+alter table blog_posts add column if not exists target_reader text;
+alter table blog_posts add column if not exists experience_notes text;
+alter table blog_posts add column if not exists seo_title text;
+alter table blog_posts add column if not exists meta_description text;
+alter table blog_posts add column if not exists canonical_url text;
+alter table blog_posts add column if not exists focus_keyword text;
+alter table blog_posts add column if not exists status text default 'draft';
+alter table blog_posts add column if not exists published boolean default false;
+alter table blog_posts add column if not exists published_at timestamptz;
+alter table blog_posts add column if not exists author_name text;
+alter table blog_posts add column if not exists read_minutes int default 1;
+alter table blog_posts add column if not exists noindex boolean default false;
+alter table blog_posts add column if not exists facts jsonb default '[]';
+alter table blog_posts add column if not exists facts_checked boolean default false;
+alter table blog_posts add column if not exists internal_links jsonb default '[]';
+alter table blog_posts add column if not exists headings text;
+alter table blog_posts add column if not exists faqs jsonb default '[]';
+alter table blog_posts add column if not exists manual_ticks jsonb default '{}';
+alter table blog_posts add column if not exists seo_score int default 0;
 
 -- Messages (Contact form submissions)
 create table if not exists messages (
@@ -155,8 +185,10 @@ create policy "Admin all experience" on experience for all using (auth.uid() is 
 create policy "Admin all services" on services for all using (auth.uid() is not null);
 create policy "Admin all testimonials" on testimonials for all using (auth.uid() is not null);
 
--- Public read only published blog posts (frontend blog page)
-create policy "Public read published blog posts" on blog_posts for select using (published = true);
+-- Public read only published blog posts whose publish date has passed (frontend blog page)
+create policy "Public read published blog posts" on blog_posts for select using (
+  published = true AND (published_at IS NULL OR published_at <= now())
+);
 create policy "Admin all blog_posts" on blog_posts for all using (auth.uid() is not null);
 
 create policy "Admin all messages" on messages for all using (auth.uid() is not null);

@@ -78,11 +78,49 @@ The Blog Agent follows `extracted/Blog_Agent_Fields_Guide.docx` — a spec of 25
   - SEO score badge shows live as you edit.
 - Schema: `blog_posts` table in `extracted/supabase/schema.sql` with RLS (public read of published posts; authenticated admin full access).
 
+## Blog Section + AI Blog Agent (integrated into admin.html)
+
+The Blog Agent editor is integrated directly into the existing `extracted/admin.html` — no standalone pages, no server rewrites. It opens as an in-page view when you click "+ New post" or the edit pencil in the Blog section.
+
+- `extracted/admin.html` — Blog section: list with cover thumbnail, title, status badge, category, date, SEO score; search, status filter, Edit / Duplicate / Delete / View live, "+ New post". Clicking "+ New post" opens `window.openBlogEditor('new')`; clicking the edit pencil opens `window.openBlogEditor('edit', id)`.
+- `extracted/admin/blog/editor.js` — full Blog Agent editor rendered inside admin.html's `#editor` container.
+- `extracted/admin/blog/common.css` — premium dark-green dashboard stylesheet (flexbox/grid only, no absolute text positioning).
+
+Left column (in order): Blog Agent brief (focus keyword, experience notes 3-5 pts, target reader, language, "Generate full draft with AI"), Post title (40-65 char counter + regenerate), Slug (`/blog/` prefix, auto + regenerate, 3-6 word count, lowercase/hyphens/unique check), Excerpt (0/200 + regenerate), Content editor (Write/Preview tabs, H2/H3/B/I/Link/lists/quote/code/divider/image toolbar, AI "Improve" + "Continue writing", footer word bar + read time / target 800-1500 / saved pill), FAQ (add/delete + AI generate, 0/5 counter), Facts to Check (list + per-fact ticks + AI generate), Manual ticks (3 honesty checkboxes), Cover image (Upload tab + Image URL tab, preview, replace/remove, 1200×630 hint, alt text with regenerate 5-15 words), Category (dropdown + AI regenerate), Tags (type+Enter, 3-8, 1-2 words lowercase, counter + regenerate + chips), SEO card (SEO title ≤60 + regenerate, meta description 140-160 + regenerate, canonical URL read-only + copy), Author (read-only, defaults to profile name).
+
+Right sticky sidebar: Internal links (suggest from PUBLISHED posts only), Publish card (status / date-time / facts-checked / Save draft + Publish [gated] / Hide from Google noindex toggle / "what is left before you can publish" list), Live SEO Score card (X/15, collapsible, flex-row items with dot + title + hint, live recalculation, publish blocked below min score 12 or with unticked facts/manual checks, clear reasons).
+
+Every AI button shows a loading spinner + disabled state, handles errors with a toast, and never overwrites text without confirmation. Markdown is stored and rendered in Preview with the same renderer as the public site.
+
+### Database (`extracted/supabase/schema.sql`)
+`blog_posts` now includes all Blog Agent fields: title, slug (unique), excerpt, content (markdown), cover_url, cover_alt, cover_source ('upload' or 'url'), category, tags (comma text), seo_title, meta_description, canonical_url, focus_keyword, experience_notes, target_reader, language, status, published, published_at, author_name, read_minutes, noindex, facts (jsonb), facts_checked, internal_links (jsonb), headings, faqs (jsonb), manual_ticks (jsonb), seo_score, created_at, updated_at. A migration block adds missing columns to existing projects. RLS: public reads only published posts whose `published_at` has passed; authenticated admin has full access. Images upload to the public `portfolio` storage bucket (cover_source='upload') or are saved as link-only (cover_source='url'); only the URL string is stored, never the image bytes.
+
+### AI (server side, `extracted/supabase/functions/ai-writer/index.ts`)
+Single LLM provider: OpenAI (the provider the repo already used), behind one `chat()` helper so the provider can be swapped. All AI calls go through the Edge Function; `OPENAI_API_KEY` lives only in Supabase Edge Function env, never in browser code. Endpoints/modes: draft (full draft from brief), title, slug, excerpt, seo_title, meta_description, alt_text, category, tags, faq, facts, internal_links, improve, continue, seo. System prompt forces the author's real voice using only experience notes, no invented stats/quotes/names, chosen language, H2/H3 only (no H1), keyword naturally in first lines and an H2, and flags fact-check claims.
+
+### Env keys to set (Supabase → Edge Functions → Environment variables; see `.env.example`)
+- `OPENAI_API_KEY` — required for every AI button.
+- `RESEND_API_KEY` + `RESEND_FROM` — for admin reply (existing send-reply function).
+
+### Public blog (`extracted/blog.html`)
+- `/blog` — listing shows only published posts whose publish date has passed, with search, category chips.
+- `/blog/[slug]` — cover, author, date, read time, tag chips, TOC from H2/H3, rendered markdown, code blocks, FAQ accordion (FAQPage JSON-LD), share buttons, related posts, back-to-blog.
+- Full SEO: dynamic metadata, OG/Twitter cards, canonical URL, `robots: noindex` when Hide from Google, BlogPosting + FAQPage JSON-LD.
+- Blog linked in main navbar and footer of `index.html`.
+- `sitemap.xml` regenerated to include published blog posts.
+
+### How to run / test
+1. Serve `extracted/` on port 8000: `cd extracted && python3 -m http.server 8000`
+2. Add an admin user in Supabase → Authentication → Users → Add user (signups are disabled on this instance).
+3. Deploy `extracted/supabase/functions/ai-writer/index.ts` as the `ai-writer` Edge Function and set `OPENAI_API_KEY`.
+4. Run `extracted/supabase/schema.sql` (or the migration block) in the Supabase SQL Editor.
+5. Set `OPENAI_API_KEY`, `RESEND_API_KEY` in Supabase Edge Function env (per `.env.example`).
+6. JS syntax validated with `node --check`. Public blog read tested against live Supabase (3 published posts returned). Full write/publish flow requires an authenticated admin session + deployed AI function.
+
 ## Notes
 
 - Google Fonts load from the internet (needs network once).
-- Loader auto-completes after 3 seconds; SKIP button available.
-- Do NOT commit secrets/API keys to git. `supabase-config.js` contains public configuration only.
+- Do NOT commit secrets/API keys to git.
 
 ## Reply setup
 
