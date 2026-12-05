@@ -44,6 +44,14 @@
   const $$ = (s) => Array.from((container || document).querySelectorAll(s));
   const F = () => state.form;
 
+  /* Null-safe element lookup: returns the element or null, and logs a clear warning so
+     one missing element can never silently kill the rest of the page. */
+  function el(s){
+    const e = $(s);
+    if(!e){ console.warn('[blog-editor] element not found: ' + s); }
+    return e;
+  }
+
   const toast = (msg, bad) => {
     const e = document.getElementById('toast');
     if(e){ e.textContent = msg; e.className = 'toast show' + (bad?' bad':''); clearTimeout(toast.t); toast.t = setTimeout(() => e.className = 'toast', 2400); }
@@ -58,9 +66,15 @@
   const readTime = (n) => Math.max(1, Math.round(n / 200));
 
   async function aiInvoke(body){
-    const { data, error } = await sb.functions.invoke('ai-writer', { body });
+    if(!sb || !sb.functions){
+      throw new Error('Supabase client not initialized. AI backend not reachable.');
+    }
+    const { data, error } = await sb.functions.invoke('ai-writer', { body: { ...body, action: body.action || body.mode } });
     if(error){
       let m = error.message;
+      if(m && m.includes('fetch')) m = 'AI backend not reachable. Check your network and Supabase configuration.';
+      if(m && (m.includes('401') || m.includes('403'))) m = 'AI backend rejected the request. Sign in again.';
+      if(m && m.includes('GEMINI_API_KEY')) m = 'AI key missing: add GEMINI_API_KEY to Supabase Edge Function secrets.';
       try{ const j = await error.context.json(); m = j.error || m; }catch(e){}
       throw new Error(m);
     }
@@ -419,6 +433,7 @@
             <div class="stat"><b id="wc">${tWords}</b> words · <b id="rt">${readTime(tWords)}</b> min read · target 800-1500</div>
             <div class="wordbar"><div class="fill ${tWords>=800?'full':''}" style="width:${wordPct}%"></div></div>
             <div class="stat hint" style="white-space:nowrap">${tWords < 800 ? tWords + ' / 800 words' : 'Target reached'}</div>
+            <div class="error hidden" id="wc-err">${tWords < 800 ? 'Write at least 800 words' : ''}</div>
             <div class="stat pill ${state.unsaved ? 'unsaved' : 'saved'}">${state.unsaved ? 'Unsaved changes' : 'Saved'}</div>
           </div>
         </div>
@@ -427,8 +442,10 @@
         <div class="card">
           <h3>FAQ <span style="font-weight:500;font-size:12px;color:var(--muted)">(appear at the bottom of the published post)</span></h3>
           <div class="faq" id="faq-list">${renderFaqItems()}</div>
-          ${F().faq.length === 0 ? '<div class="faqempty"><b>No FAQ items yet.</b><div class="row" style="margin-top:8px"><button class="btn sec" id="btn-add-faq-empty">Add FAQ</button><button class="btn pri" id="btn-gen-faq-empty">Generate FAQ with AI</button></div></div>' : ''}
+          ${F().faq.length === 0 ? '<div class="faqempty"><b>No FAQ items yet.</b><div class="row" style="margin-top:8px"><input class="in" id="fq_q" placeholder="Question" style="width:44%"><input class="in" id="fq_a" placeholder="Answer" style="width:44%"><button class="btn sec" id="btn-add-faq-empty">Add FAQ</button><button class="btn pri" id="btn-gen-faq-empty">Generate FAQ with AI</button></div></div>' : ''}
           <div class="row-actions" style="margin-top:8px">
+            <input class="in" id="fq_q" placeholder="Question" style="width:45%">‌
+            <input class="in" id="fq_a" placeholder="Answer" style="width:45%">‌
             <button class="btn sec" id="btn-add-faq">Add question</button>
             <button class="btn sec" id="btn-gen-faq">Generate FAQ with AI</button>
           </div>
@@ -477,6 +494,13 @@
             <div class="hint" id="drop-err" style="color:var(--red);display:none"></div>
             ${cover.previewHtml}
             ${cover.actionsHtml}
+            <div class="field" style="margin-top:14px">
+              <label>Alt text <span class="counter" id="alt-count"><b>0</b>/15 words</span></label>
+              <input class="in" id="f_cover_alt" value="${esc(F().cover_alt)}" placeholder="Short description of the cover image (5-15 words)">
+              <div class="row-actions" style="margin-top:8px">
+                <button class="btn sec" id="btn-regen-alt">Regenerate alt text with AI</button>
+              </div>
+            </div>
           </div>
 
           <!-- URL tab -->
@@ -619,8 +643,9 @@
   /* ---------- event wiring ---------- */
   function wireEvents(){
     function trackInput(id, key){
-      const el = $(id);
-      el.oninput = function(){
+      const e = el('#' + id);
+      if(!e){ return; }
+      e.oninput = function(){
         state.touched[key] = true;
         applyFieldErrors();
         updateAll();
@@ -633,64 +658,65 @@
     trackInput('f_title','title');
     trackInput('f_slug','slug');
 
-    $('#f_focus').oninput = function(){
+    const e1 = el('#f_focus'); if(e1) e1.oninput = function(){
       state.touched.focus = true;
       applyFieldErrors();
-      $('#focus-err').textContent = F().focus_keyword.trim() ? '' : 'Enter the focus keyword';
+      const ee = el('#focus-err'); if(ee) ee.textContent = F().focus_keyword.trim() ? '' : 'Enter the focus keyword';
       updateAll();
     };
-    $('#f_exp').oninput = function(){
+    const e2 = el('#f_exp'); if(e2) e2.oninput = function(){
       state.touched.exp = true;
       applyFieldErrors();
       const n = expPoints().length;
-      $('#exp-count').innerHTML = '<b>' + n + '</b>/5 points';
+      const ec = el('#exp-count'); if(ec) ec.innerHTML = '<b>' + n + '</b>/5 points';
       updateAll();
     };
-    $('#f_target').oninput = function(){
+    const e3 = el('#f_target'); if(e3) e3.oninput = function(){
       state.touched.target = true;
       applyFieldErrors();
-      $('#target-err').textContent = F().target_reader.trim() ? '' : 'Write one specific reader line';
+      const te = el('#target-err'); if(te) te.textContent = F().target_reader.trim() ? '' : 'Write one specific reader line';
       updateAll();
     };
-    $('#f_language').onchange = function(){
+    const e4 = el('#f_language'); if(e4) e4.onchange = function(){
       state.touched.language = true;
       applyFieldErrors();
       F().language = this.value;
       updateAll();
     };
-    $('#f_title').oninput = function(){
-      state.touched.title = true;
-      applyFieldErrors();
-      F().title = this.value;
-      $('#title-count').innerHTML = '<b>' + F().title.length + '</b>/65';
-      if(!state.titleTouched){ F().slug = slugify(F().title); $('#f_slug').value = F().slug; }
-      updateAll();
-    };
-    $('#f_title').onfocus = function(){ state.titleTouched = true; };
+    const e5 = el('#f_title'); if(e5){
+      e5.oninput = function(){
+        state.touched.title = true;
+        applyFieldErrors();
+        F().title = this.value;
+        const tc = el('#title-count'); if(tc) tc.innerHTML = '<b>' + F().title.length + '</b>/65';
+        if(!state.titleTouched){ F().slug = slugify(F().title); const se = el('#f_slug'); if(se) se.value = F().slug; }
+        updateAll();
+      };
+      e5.onfocus = function(){ state.titleTouched = true; };
+    }
 
-    $('#f_slug').oninput = function(){
+    const e6 = el('#f_slug'); if(e6) e6.oninput = function(){
       state.touched.slug = true;
       applyFieldErrors();
       F().slug = this.value;
       const sw = F().slug.split('-').filter(Boolean).length;
-      $('#slug-count').innerHTML = '<b>' + sw + '</b>/6 words';
+      const sc = el('#slug-count'); if(sc) sc.innerHTML = '<b>' + sw + '</b>/6 words';
       const ok = valSlug();
-      $('#slug-status').textContent = ok ? 'available' : 'already used';
-      $('#slug-status').className = 'stbadge ' + (ok ? 'pub' : 'draft');
+      const ss = el('#slug-status'); if(ss){ ss.textContent = ok ? 'available' : 'already used'; ss.className = 'stbadge ' + (ok ? 'pub' : 'draft'); }
       updateAll();
     };
 
-    $('#f_excerpt').oninput = function(){
+    const e7 = el('#f_excerpt'); if(e7) e7.oninput = function(){
       F().excerpt = this.value;
-      $('#excerpt-count').innerHTML = '<b>' + F().excerpt.length + '</b>/200';
+      const ec2 = el('#excerpt-count'); if(ec2) ec2.innerHTML = '<b>' + F().excerpt.length + '</b>/200';
       updateAll();
     };
 
-    $('#f_content').oninput = function(){
+    const e8 = el('#f_content'); if(e8) e8.oninput = function(){
       F().content = this.value;
       const w = contentWords();
-      $('#wc').textContent = w;
-      $('#rt').textContent = readTime(w);
+      const wc = el('#wc'); if(wc) wc.textContent = w;
+      const rt = el('#rt'); if(rt) rt.textContent = readTime(w);
       const pct = Math.min(100, Math.round((w / 800) * 100));
       const editfoot = $('#f_content').closest('.card').querySelector('.editfoot');
       if(editfoot){
@@ -699,29 +725,31 @@
         const hw = editfoot.querySelector('.hint');
         if(hw) hw.textContent = w < 800 ? w + ' / 800 words' : 'Target reached';
       }
-      $('#wc-err').textContent = w < 800 ? 'Write at least 800 words' : '';
+      const wce = el('#wc-err'); if(wce) wce.textContent = w < 800 ? 'Write at least 800 words' : '';
       updateAll();
     };
 
     // Tabs
-    $$('.tabbtn').forEach(b => b.onclick = function(){
+    $$('.tabbtn').forEach(b => { b.onclick = function(){
       state.previewOn = this.dataset.tab === 'preview';
       $$('.tabbtn').forEach(x => x.classList.toggle('on', x === this));
-      $('#pvw').style.display = state.previewOn ? 'block' : 'none';
-      $('#f_content').style.display = state.previewOn ? 'none' : 'block';
-      if(state.previewOn) $('#pvw').innerHTML = md(F().content);
-    });
+      const pv = el('#pvw'); if(pv) pv.style.display = state.previewOn ? 'block' : 'none';
+      const fc = el('#f_content'); if(fc) fc.style.display = state.previewOn ? 'none' : 'block';
+      if(state.previewOn){ if(pv) pv.innerHTML = md(F().content); }
+    }; });
 
     // Toolbar formatting
     function wrapSel(a, b, ph){
-      const ta = $('#f_content'); const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e) || ph;
+      const ta = el('#f_content'); if(!ta) return;
+      const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e) || ph;
       ta.setRangeText(a + sel + b, s, e, 'end'); ta.focus(); ta.dispatchEvent(new Event('input'));
     }
     function lineSel(pre){
-      const ta = $('#f_content'); const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e) || 'Text';
+      const ta = el('#f_content'); if(!ta) return;
+      const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e) || 'Text';
       ta.setRangeText(sel.split('\n').map(l => pre + l).join('\n'), s, e, 'end'); ta.focus(); ta.dispatchEvent(new Event('input'));
     }
-    $$('[data-m]').forEach(b => b.onclick = function(){
+    $$('[data-m]').forEach(b => { b.onclick = function(){
       const m = this.dataset.m;
       if(m === 'h2') lineSel('## ');
       else if(m === 'h3') lineSel('### ');
@@ -732,49 +760,48 @@
       else if(m === 'ol') lineSel('1. ');
       else if(m === 'quote') lineSel('> ');
       else if(m === 'code') wrapSel('`', '`', 'code');
-      else if(m === 'hr'){ const ta = $('#f_content'); ta.setRangeText('\n\n---\n\n', ta.selectionStart, ta.selectionEnd, 'end'); ta.focus(); ta.dispatchEvent(new Event('input')); }
-      else if(m === 'img'){ $('#f_img_file').click(); }
-    });
+      else if(m === 'hr'){ const ta = el('#f_content'); if(ta){ ta.setRangeText('\n\n---\n\n', ta.selectionStart, ta.selectionEnd, 'end'); ta.focus(); ta.dispatchEvent(new Event('input')); } }
+      else if(m === 'img'){ const fi = el('#f_img_file'); if(fi) fi.click(); }
+    }; });
 
     // ===== Cover image: Upload dropzone =====
-    const dropzone = $('#dropzone');
-    const fileInput = $('#f_img_file');
-    const dropErr = $('#drop-err');
+    const dropzone = el('#dropzone');
+    const fileInput = el('#f_img_file');
+    const dropErr = el('#drop-err');
 
-    dropzone.onclick = function(e){
+    if(dropzone) dropzone.onclick = function(e){
       if(e.target === dropzone || e.target.closest('.txt') || e.target.closest('.sub') || e.target.closest('.ico')){
-        fileInput.click();
+        if(fileInput) fileInput.click();
       }
     };
-    fileInput.onchange = async function(){
+    if(fileInput) fileInput.onchange = async function(){
       const file = this.files[0]; if(!file) return;
       await handleUploadFile(file);
       this.value = '';
     };
     // Drag and drop
-    dropzone.ondragover = function(e){ e.preventDefault(); dropzone.classList.add('drag'); };
-    dropzone.ondragleave = function(){ dropzone.classList.remove('drag'); };
-    dropzone.ondrop = async function(e){
+    if(dropzone){ dropzone.ondragover = function(e){ e.preventDefault(); dropzone.classList.add('drag'); }; }
+    if(dropzone){ dropzone.ondragleave = function(){ dropzone.classList.remove('drag'); }; }
+    if(dropzone){ dropzone.ondrop = async function(e){
       e.preventDefault(); dropzone.classList.remove('drag');
       const file = e.dataTransfer.files[0]; if(!file) return;
       await handleUploadFile(file);
-    };
+    }; }
 
     async function handleUploadFile(file){
-      dropErr.style.display = 'none';
+      if(dropErr) dropErr.style.display = 'none';
       // Validate type
       const okTypes = ['image/png','image/jpeg','image/webp','image/jpg'];
       if(!okTypes.includes(file.type)){
-        dropErr.textContent = 'Please upload a PNG, JPG or WebP image.';
-        dropErr.style.display = 'block';
+        if(dropErr){ dropErr.textContent = 'Please upload a PNG, JPG or WebP image.'; dropErr.style.display = 'block'; }
         return;
       }
       if(file.size > 2 * 1024 * 1024){
-        dropErr.textContent = 'Image must be under 2 MB.';
-        dropErr.style.display = 'block';
+        if(dropErr){ dropErr.textContent = 'Image must be under 2 MB.'; dropErr.style.display = 'block'; }
         return;
       }
-      const btn = $('#btn-cover-replace');
+      const btn = el('#btn-cover-replace');
+      if(!btn) return;
       const txt = btn.textContent;
       btn.textContent = 'Uploading…'; btn.disabled = true;
       try{
@@ -794,12 +821,14 @@
       }
     }
 
-    $('#btn-cover-replace').onclick = function(){
+    const btnCr = el('#btn-cover-replace');
+    if(btnCr) btnCr.onclick = function(){
       const hasImg = !!(F().cover_url);
-      if(!hasImg){ fileInput.click(); return; }
-      fileInput.click();
+      if(!hasImg){ if(fileInput) fileInput.click(); return; }
+      if(fileInput) fileInput.click();
     };
-    $('#btn-cover-remove').onclick = function(){
+    const btnRm = el('#btn-cover-remove');
+    if(btnRm) btnRm.onclick = function(){
       F().cover_url = '';
       F().cover_source = 'upload';
       F()._imgTab = 'upload';
@@ -809,7 +838,8 @@
     };
 
     // ===== Cover image: Image URL tab =====
-    $('#f_img_url').oninput = function(){
+    const fImgUrl = el('#f_img_url');
+    if(fImgUrl) fImgUrl.oninput = function(){
       const v = this.value.trim();
       F().cover_url = v;
       F().cover_source = v ? 'url' : 'upload';
@@ -821,11 +851,13 @@
       }
     };
 
-    $('#btn-validate-url').onclick = function(){
-      const v = $('#f_img_url').value.trim();
-      if(!v){ toast('Paste an image link first', true); return; }
-      if(!/^https?:\/\//i.test(v)){ toast('Please enter a valid http(s) link', true); return; }
-      checkUrlImage(v);
+    const btnVu = el('#btn-validate-url');
+    if(btnVu) btnVu.onclick = function(){
+      const v = el('#f_img_url'); if(!v) return;
+      const val = v.value.trim();
+      if(!val){ toast('Paste an image link first', true); return; }
+      if(!/^https?:\/\//i.test(val)){ toast('Please enter a valid http(s) link', true); return; }
+      checkUrlImage(val);
     };
 
     function checkUrlImage(url){
@@ -853,41 +885,45 @@
     }
 
     // Alt text
-    $('#f_cover_alt').oninput = function(){
+    const fCoverAlt = el('#f_cover_alt');
+    if(fCoverAlt) fCoverAlt.oninput = function(){
       F().cover_alt = this.value;
       const n = (F().cover_alt || '').split(' ').filter(Boolean).length;
-      $('#alt-count').innerHTML = '<b>' + n + '</b>/15 words';
+      const ac = el('#alt-count'); if(ac) ac.innerHTML = '<b>' + n + '</b>/15 words';
       updateAll();
     };
 
-    $('#btn-regen-alt').onclick = async function(){
+    const btnRa = el('#btn-regen-alt');
+    if(btnRa) btnRa.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
         const r = await aiInvoke({ mode: 'alt_text', cover_alt: F().cover_alt || F().title, focus_keyword: F().focus_keyword, language: F().language });
         const alt = typeof r === 'string' ? r : (r.alt_text || '');
-        if(alt){ F().cover_alt = alt; $('#f_cover_alt').value = alt; $('#alt-count').innerHTML = '<b>' + (alt || '').split(' ').filter(Boolean).length + '</b>/15 words'; toast('Alt text generated'); }
+        if(alt){ F().cover_alt = alt; const fa = el('#f_cover_alt'); if(fa) fa.value = alt; const ac2 = el('#alt-count'); if(ac2) ac2.innerHTML = '<b>' + (alt || '').split(' ').filter(Boolean).length + '</b>/15 words'; toast('Alt text generated'); }
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
 
     // Category regen
-    $('#btn-regen-cat').onclick = async function(){
+    const btnRc = el('#btn-regen-cat');
+    if(btnRc) btnRc.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'category', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, language: F().language });
+        const r = await aiInvoke({ action: 'category', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, language: F().language });
         const cat = typeof r === 'string' ? r : (r.category || '');
         const key = Object.keys(GCAT).find(k => GCAT[k] === cat || k === cat) || 'crk';
-        F().category = key; $('#f_category').value = key; toast('Category suggested');
+        F().category = key; const fc2 = el('#f_category'); if(fc2) fc2.value = key; toast('Category suggested');
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
 
     // Tags
-    $('#f_tags').onkeydown = function(e){
+    const fTags = el('#f_tags');
+    if(fTags) fTags.onkeydown = function(e){
       if(e.key === 'Enter'){ e.preventDefault(); addTag(this.value.trim()); this.value = ''; }
     };
     function addTag(t){
@@ -898,19 +934,22 @@
       if(F().tags.length >= 8){ toast('Maximum 8 tags', true); return; }
       F().tags.push(t); renderTagsUI(); updateAll();
     }
-    $('#tag-chips').onclick = function(e){
+    const tagChips = el('#tag-chips');
+    if(tagChips) tagChips.onclick = function(e){
       const x = e.target.closest('x');
       if(x){ F().tags = F().tags.filter(tt => tt !== x.dataset.t); renderTagsUI(); updateAll(); }
     };
-    $('#tag-sugg').onclick = function(e){
+    const tagSugg = el('#tag-sugg');
+    if(tagSugg) tagSugg.onclick = function(e){
       const b = e.target.closest('button[data-t]');
       if(b){ addTag(b.dataset.t); }
     };
-    $('#btn-regen-tags').onclick = async function(){
+    const btnRt = el('#btn-regen-tags');
+    if(btnRt) btnRt.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'tags', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, language: F().language });
+        const r = await aiInvoke({ action: 'tags', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, language: F().language });
         const arr = Array.isArray(r.tags) ? r.tags : (Array.isArray(r) ? r : []);
         F().tags = arr.map(String).filter(Boolean).slice(0, 8);
         renderTagsUI(); toast('Tags generated');
@@ -920,23 +959,30 @@
     };
 
     // FAQ
-    $('#btn-add-faq').onclick = function(){
-      const q = $('#fq_q').value.trim(), a = $('#fq_a').value.trim();
+    const btnAf = el('#btn-add-faq');
+    if(btnAf) btnAf.onclick = function(){
+      const qq = el('#fq_q'); const aa = el('#fq_a');
+      if(!qq || !aa){ return; }
+      const q = qq.value.trim(), a = aa.value.trim();
       if(!q || !a){ toast('Enter both question and answer', true); return; }
-      F().faq.push({ q, a }); $('#fq_q').value = ''; $('#fq_a').value = '';
+      F().faq.push({ q, a }); qq.value = ''; aa.value = '';
       renderFaqUI(); updateAll();
     };
-    $('#btn-add-faq-empty').onclick = function(){
-      const q = $('#fq_q').value.trim(), a = $('#fq_a').value.trim();
+    const btnAfe = el('#btn-add-faq-empty');
+    if(btnAfe) btnAfe.onclick = function(){
+      const qq = el('#fq_q'); const aa = el('#fq_a');
+      if(!qq || !aa){ return; }
+      const q = qq.value.trim(), a = aa.value.trim();
       if(!q || !a){ toast('Enter both question and answer', true); return; }
-      F().faq.push({ q, a }); $('#fq_q').value = ''; $('#fq_a').value = '';
+      F().faq.push({ q, a }); qq.value = ''; aa.value = '';
       renderFaqUI(); updateAll();
     };
-    $('#btn-gen-faq').onclick = async function(){
+    const btnGf = el('#btn-gen-faq');
+    if(btnGf) btnGf.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'faq', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, language: F().language });
+        const r = await aiInvoke({ action: 'faq', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, language: F().language });
         const arr = Array.isArray(r.faq) ? r.faq : (Array.isArray(r) ? r : []);
         F().faq = arr.map(f => ({ q: String(f.q || ''), a: String(f.a || '') })).filter(f => f.q && f.a).slice(0, 5);
         renderFaqUI(); toast('FAQ generated');
@@ -944,29 +990,37 @@
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
-    $('#btn-gen-faq-empty').onclick = $('#btn-gen-faq').onclick;
-    $('#faq-list').oninput = function(e){
-      const i = e.target.dataset.i;
-      if(i !== undefined){ const key = e.target.classList.contains('q') ? 'q' : 'a'; F().faq[i][key] = e.target.value; updateAll(); }
-    };
-    $('#faq-list').onclick = function(e){
-      const d = e.target.closest('.del');
-      if(d){ F().faq.splice(+d.dataset.i, 1); renderFaqUI(); updateAll(); }
-    };
+    const btnGfe = el('#btn-gen-faq-empty');
+    if(btnGfe) btnGfe.onclick = btnGf ? btnGf.onclick : null;
+    const flist = el('#faq-list');
+    if(flist){
+      flist.oninput = function(e){
+        const i = e.target.dataset.i;
+        if(i !== undefined){ const key = e.target.classList.contains('q') ? 'q' : 'a'; F().faq[i][key] = e.target.value; updateAll(); }
+      };
+      flist.onclick = function(e){
+        const d = e.target.closest('.del');
+        if(d){ F().faq.splice(+d.dataset.i, 1); renderFaqUI(); updateAll(); }
+      };
+    }
 
     // Facts
-    $('#btn-add-fact').onclick = function(){
-      const t = $('#ff_new').value.trim();
+    const btnAfct = el('#btn-add-fact');
+    if(btnAfct) btnAfct.onclick = function(){
+      const ff = el('#ff_new'); if(!ff) return;
+      const t = ff.value.trim();
       if(!t){ toast('Enter a factual claim', true); return; }
       F().facts.push(t); state.factTicks = new Set([...state.factTicks, F().facts.length - 1]);
-      $('#ff_new').value = ''; renderFactsUI(); updateAll();
+      ff.value = ''; renderFactsUI(); updateAll();
     };
-    $('#btn-add-fact-empty').onclick = $('#btn-add-fact').onclick;
-    $('#btn-gen-facts').onclick = async function(){
+    const btnAfcte = el('#btn-add-fact-empty');
+    if(btnAfcte) btnAfcte.onclick = btnAfct ? btnAfct.onclick : null;
+    const btnGfs = el('#btn-gen-facts');
+    if(btnGfs) btnGfs.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'facts', title: F().title, content: F().content, experience_notes: F().experience_notes });
+        const r = await aiInvoke({ action: 'facts', title: F().title, content: F().content, experience_notes: F().experience_notes });
         const arr = Array.isArray(r.facts) ? r.facts : (Array.isArray(r) ? r : []);
         F().facts = arr.map(String).filter(Boolean);
         state.factTicks = new Set(F().facts.map((_, i) => i));
@@ -975,26 +1029,29 @@
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
-    $('#btn-gen-facts-empty').onclick = $('#btn-gen-facts').onclick;
-    $('#facts-list').onclick = function(e){
+    const btnGfse = el('#btn-gen-facts-empty');
+    if(btnGfse) btnGfse.onclick = btnGfs ? btnGfs.onclick : null;
+    const factsList = el('#facts-list');
+    if(factsList) factsList.onclick = function(e){
       const t = e.target.closest('.tick');
       if(t){ const i = +t.dataset.i; if(state.factTicks.has(i)) state.factTicks.delete(i); else state.factTicks.add(i); t.classList.toggle('done'); updateAll(); }
     };
 
     // Manual ticks
-    $('#mt_read').onchange = function(){ F().manual_ticks.readFull = this.checked; updateAll(); };
-    $('#mt_exp').onchange = function(){ F().manual_ticks.expTrue = this.checked; updateAll(); };
-    $('#mt_img').onchange = function(){ F().manual_ticks.imagesOwn = this.checked; updateAll(); };
+    const mtRead = el('#mt_read'); if(mtRead) mtRead.onchange = function(){ F().manual_ticks.readFull = this.checked; updateAll(); };
+    const mtExp = el('#mt_exp'); if(mtExp) mtExp.onchange = function(){ F().manual_ticks.expTrue = this.checked; updateAll(); };
+    const mtImg = el('#mt_img'); if(mtImg) mtImg.onchange = function(){ F().manual_ticks.imagesOwn = this.checked; updateAll(); };
 
     // Author
-    $('#f_author').value = F().author_name;
+    const fAuthor = el('#f_author'); if(fAuthor) fAuthor.value = F().author_name;
 
     // Internal links
-    $('#btn-suggest-internal').onclick = async function(){
+    const btnSi = el('#btn-suggest-internal');
+    if(btnSi) btnSi.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'internal_links', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes });
+        const r = await aiInvoke({ action: 'internal_links', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes });
         const arr = Array.isArray(r.internal_links) ? r.internal_links : (Array.isArray(r) ? r : []);
         F().internal_links = arr.map(String).filter(Boolean).slice(0, 3);
         renderInternalUI(); toast('Internal links suggested');
@@ -1002,123 +1059,138 @@
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
-    $('#internal-list').onclick = function(e){
+    const intList = el('#internal-list');
+    if(intList) intList.onclick = function(e){
       const b = e.target.closest('button[data-l]');
       if(b){ F().internal_links = F().internal_links.filter(l => l !== b.dataset.l); renderInternalUI(); updateAll(); }
     };
 
     // SEO
-    $('#btn-copy-canonical').onclick = function(){
-      const input = $('#f_canonical'); input.select();
+    const btnCc = el('#btn-copy-canonical');
+    if(btnCc) btnCc.onclick = function(){
+      const input = el('#f_canonical'); if(!input) return;
+      input.select();
       try{ document.execCommand('copy'); }catch(e){}
-      const btn = $('#btn-copy-canonical');
-      const old = btn.textContent;
-      btn.textContent = 'Copied';
-      setTimeout(() => { btn.textContent = old; }, 2000);
+      const btn2 = el('#btn-copy-canonical');
+      if(!btn2) return;
+      const old = btn2.textContent;
+      btn2.textContent = 'Copied';
+      setTimeout(() => { btn2.textContent = old; }, 2000);
       toast('Canonical URL copied');
     };
-    $('#f_seo_title').oninput = function(){ F().seo_title = this.value; $('#seotitle-count').innerHTML = '<b>' + F().seo_title.length + '</b>/60'; updateAll(); };
-    $('#f_meta_description').oninput = function(){ F().meta_description = this.value; $('#metadesc-count').innerHTML = '<b>' + F().meta_description.length + '</b>/160'; updateAll(); };
-    $('#f_canonical').oninput = function(){ F().canonical_url = this.value; updateAll(); };
+    const fSeoTitle = el('#f_seo_title');
+    if(fSeoTitle) fSeoTitle.oninput = function(){ F().seo_title = this.value; const sc2 = el('#seotitle-count'); if(sc2) sc2.innerHTML = '<b>' + F().seo_title.length + '</b>/60'; updateAll(); };
+    const fMetaDesc = el('#f_meta_description');
+    if(fMetaDesc) fMetaDesc.oninput = function(){ F().meta_description = this.value; const mc = el('#metadesc-count'); if(mc) mc.innerHTML = '<b>' + F().meta_description.length + '</b>/160'; updateAll(); };
+    const fCanon = el('#f_canonical');
+    if(fCanon) fCanon.oninput = function(){ F().canonical_url = this.value; updateAll(); };
 
     // Status / date / noindex / facts tick
-    $('#f_status').onchange = function(){ F().status = this.value; updateAll(); };
-    $('#f_published_at').onchange = function(){ F().published_at = this.value; updateAll(); };
-    $('#toggle_noindex').onchange = function(){ F().noindex = this.checked; updateAll(); };
-    $('#tick_facts').onchange = function(){ F().facts_checked = this.checked; updateAll(); };
+    const fStatus = el('#f_status'); if(fStatus) fStatus.onchange = function(){ F().status = this.value; updateAll(); };
+    const fPubAt = el('#f_published_at'); if(fPubAt) fPubAt.onchange = function(){ F().published_at = this.value; updateAll(); };
+    const tgNoindex = el('#toggle_noindex'); if(tgNoindex) tgNoindex.onchange = function(){ F().noindex = this.checked; updateAll(); };
+    const tfFacts = el('#tick_facts'); if(tfFacts) tfFacts.onchange = function(){ F().facts_checked = this.checked; updateAll(); };
 
     // SEO collapsible
-    $('#btn-toggle-seo').onclick = function(){
-      const hide = $('#seo-checks').hidden;
-      $('#seo-checks').hidden = !hide;
+    const btnTs = el('#btn-toggle-seo');
+    if(btnTs) btnTs.onclick = function(){
+      const sc3 = el('#seo-checks'); if(!sc3) return;
+      const hide = sc3.hidden;
+      sc3.hidden = !hide;
       this.textContent = hide ? 'Show' : 'Hide';
     };
 
     // AI regen title
-    $('#btn-regen-title').onclick = async function(){
+    const btnRtitle = el('#btn-regen-title');
+    if(btnRtitle) btnRtitle.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'title', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, target_reader: F().target_reader, language: F().language });
+        const r = await aiInvoke({ action: 'title', title: F().title, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, target_reader: F().target_reader, language: F().language });
         const arr = Array.isArray(r.title) ? r.title : (Array.isArray(r) ? r : []);
         const t = arr[0] || '';
-        if(t){ F().title = t; $('#f_title').value = F().title; $('#title-count').innerHTML = '<b>' + F().title.length + '</b>/65'; if(!state.titleTouched){ F().slug = slugify(F().title); $('#f_slug').value = F().slug; } toast('Title generated'); }
+        if(t){ F().title = t; const ft = el('#f_title'); if(ft) ft.value = F().title; const tc2 = el('#title-count'); if(tc2) tc2.innerHTML = '<b>' + F().title.length + '</b>/65'; if(!state.titleTouched){ F().slug = slugify(F().title); const fs2 = el('#f_slug'); if(fs2) fs2.value = F().slug; } toast('Title generated'); }
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
 
     // AI regen slug
-    $('#btn-regen-slug').onclick = async function(){
+    const btnRslug = el('#btn-regen-slug');
+    if(btnRslug) btnRslug.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'slug', title: F().title, focus_keyword: F().focus_keyword, language: F().language });
+        const r = await aiInvoke({ action: 'slug', title: F().title, focus_keyword: F().focus_keyword, language: F().language });
         const arr = Array.isArray(r.slug) ? r.slug : (Array.isArray(r) ? r : []);
         const sg = arr[0] || '';
-        if(sg){ F().slug = sg; $('#f_slug').value = F().slug; $('#slug-count').innerHTML = '<b>' + F().slug.split('-').filter(Boolean).length + '</b>/6 words'; toast('Slug generated'); }
+        if(sg){ F().slug = sg; const fs3 = el('#f_slug'); if(fs3) fs3.value = F().slug; const sc4 = el('#slug-count'); if(sc4) sc4.innerHTML = '<b>' + F().slug.split('-').filter(Boolean).length + '</b>/6 words'; toast('Slug generated'); }
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
 
-    $('#btn-check-slug').onclick = function(){
+    const btnCs = el('#btn-check-slug');
+    if(btnCs) btnCs.onclick = function(){
       const ok = valSlug();
-      $('#slug-status').textContent = ok ? 'available' : 'already used';
-      $('#slug-status').className = 'stbadge ' + (ok ? 'pub' : 'draft');
+      const ss2 = el('#slug-status'); if(ss2){ ss2.textContent = ok ? 'available' : 'already used'; ss2.className = 'stbadge ' + (ok ? 'pub' : 'draft'); }
       toast(ok ? 'Slug is available' : 'Slug already used or invalid', !ok);
     };
 
     // AI regen excerpt
-    $('#btn-regen-excerpt').onclick = async function(){
+    const btnRex = el('#btn-regen-excerpt');
+    if(btnRex) btnRex.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'excerpt', title: F().title, focus_keyword: F().focus_keyword, content: F().content, language: F().language });
+        const r = await aiInvoke({ action: 'excerpt', title: F().title, focus_keyword: F().focus_keyword, content: F().content, language: F().language });
         const ex = typeof r === 'string' ? r : (r.excerpt || '');
-        if(ex){ F().excerpt = ex; $('#f_excerpt').value = F().excerpt; $('#excerpt-count').innerHTML = '<b>' + F().excerpt.length + '</b>/200'; toast('Excerpt generated'); }
+        if(ex){ F().excerpt = ex; const fe = el('#f_excerpt'); if(fe) fe.value = F().excerpt; const ec3 = el('#excerpt-count'); if(ec3) ec3.innerHTML = '<b>' + F().excerpt.length + '</b>/200'; toast('Excerpt generated'); }
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
 
     // AI regen seo_title
-    $('#btn-regen-seotitle').onclick = async function(){
+    const btnRst = el('#btn-regen-seotitle');
+    if(btnRst) btnRst.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'seo_title', title: F().title, focus_keyword: F().focus_keyword, content: F().content, language: F().language });
+        const r = await aiInvoke({ action: 'seo_title', title: F().title, focus_keyword: F().focus_keyword, content: F().content, language: F().language });
         const st = typeof r === 'string' ? r : (r.seo_title || '');
-        if(st){ F().seo_title = st; $('#f_seo_title').value = F().seo_title; $('#seotitle-count').innerHTML = '<b>' + F().seo_title.length + '</b>/60'; toast('SEO title generated'); }
+        if(st){ F().seo_title = st; const fst = el('#f_seo_title'); if(fst) fst.value = F().seo_title; const stc = el('#seotitle-count'); if(stc) stc.innerHTML = '<b>' + F().seo_title.length + '</b>/60'; toast('SEO title generated'); }
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
 
     // AI regen meta_description
-    $('#btn-regen-metadesc').onclick = async function(){
+    const btnRmd = el('#btn-regen-metadesc');
+    if(btnRmd) btnRmd.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'meta_description', title: F().title, focus_keyword: F().focus_keyword, content: F().content, language: F().language });
+        const r = await aiInvoke({ action: 'meta_description', title: F().title, focus_keyword: F().focus_keyword, content: F().content, language: F().language });
         const md_ = typeof r === 'string' ? r : (r.meta_description || '');
-        if(md_){ F().meta_description = md_; $('#f_meta_description').value = F().meta_description; $('#metadesc-count').innerHTML = '<b>' + F().meta_description.length + '</b>/160'; toast('Meta description generated'); }
+        if(md_){ F().meta_description = md_; const fmd = el('#f_meta_description'); if(fmd) fmd.value = F().meta_description; const mc2 = el('#metadesc-count'); if(mc2) mc2.innerHTML = '<b>' + F().meta_description.length + '</b>/160'; toast('Meta description generated'); }
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
 
     // Generate full draft from brief
-    $('#btn-gen-draft').onclick = async function(){
+    const btnGd = el('#btn-gen-draft');
+    if(btnGd) btnGd.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       if(!F().focus_keyword.trim()){ toast('Enter a focus keyword first', true); return; }
       if(!F().target_reader.trim()){ toast('Enter a target reader first', true); return; }
       if(F().content.trim() && !confirm('Replace the current article with a new AI draft?')) return;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'draft', topic: F().title || F().focus_keyword, keyword: F().focus_keyword, language: F().language, experience_notes: F().experience_notes, target_reader: F().target_reader, words: 1200 });
-        if(r.title && !F().title){ F().title = r.title; $('#f_title').value = F().title; $('#title-count').innerHTML = '<b>' + F().title.length + '</b>/65'; if(!state.titleTouched){ F().slug = slugify(F().title); $('#f_slug').value = F().slug; } }
-        if(r.content){ F().content = r.content; $('#f_content').value = F().content; $('#f_content').dispatchEvent(new Event('input')); }
+        const r = await aiInvoke({ action: 'full_draft', topic: F().title || F().focus_keyword, keyword: F().focus_keyword, language: F().language, experience_notes: F().experience_notes, target_reader: F().target_reader, words: 1200 });
+        if(r.title && !F().title){ F().title = r.title; const ft2 = el('#f_title'); if(ft2) ft2.value = F().title; const tc3 = el('#title-count'); if(tc3) tc3.innerHTML = '<b>' + F().title.length + '</b>/65'; if(!state.titleTouched){ F().slug = slugify(F().title); const fs4 = el('#f_slug'); if(fs4) fs4.value = F().slug; } }
+        if(r.content){ F().content = r.content; const fc4 = el('#f_content'); if(fc4){ fc4.value = F().content; fc4.dispatchEvent(new Event('input')); } }
         if(Array.isArray(r.facts)){ F().facts = r.facts.map(String).filter(Boolean); state.factTicks = new Set(F().facts.map((_, i) => i)); renderFactsUI(); }
         toast('Draft generated — review it, add your real experience, then verify facts');
       } catch(e){ toast(e.message, true); }
@@ -1127,51 +1199,59 @@
     };
 
     // Improve / Continue writing
-    $('#btn-improve').onclick = async function(){
-      const ta = $('#f_content'); const s = ta.selectionStart, e = ta.selectionEnd;
+    const btnImp = el('#btn-improve');
+    if(btnImp) btnImp.onclick = async function(){
+      const ta = el('#f_content'); if(!ta) return;
+      const s = ta.selectionStart, e = ta.selectionEnd;
       const sel = ta.value.slice(s, e).trim();
       if(!sel){ toast('Select text to improve', true); return; }
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'improve', content: sel, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, language: F().language });
+        const r = await aiInvoke({ action: 'improve', content: sel, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, language: F().language });
         const improved = typeof r === 'string' ? r : (r.improve || '');
         if(improved){ ta.setRangeText(improved, s, e, 'end'); ta.focus(); ta.dispatchEvent(new Event('input')); toast('Text improved'); }
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
-    $('#btn-continue').onclick = async function(){
+    const btnCont = el('#btn-continue');
+    if(btnCont) btnCont.onclick = async function(){
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'continue', content: F().content, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, target_reader: F().target_reader, language: F().language });
+        const r = await aiInvoke({ action: 'continue', content: F().content, focus_keyword: F().focus_keyword, experience_notes: F().experience_notes, target_reader: F().target_reader, language: F().language });
         const cont = typeof r === 'string' ? r : (r.continue || '');
-        if(cont){ F().content = (F().content + '\n\n' + cont).trim(); $('#f_content').value = F().content; $('#f_content').dispatchEvent(new Event('input')); toast('Content continued'); }
+        if(cont){ F().content = (F().content + '\n\n' + cont).trim(); const fc5 = el('#f_content'); if(fc5){ fc5.value = F().content; fc5.dispatchEvent(new Event('input')); } toast('Content continued'); }
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
       updateAll();
     };
 
     // Top bar buttons
-    $('#btn-preview-bar').onclick = function(){
+    const btnPb = el('#btn-preview-bar');
+    if(btnPb) btnPb.onclick = function(){
       const tog = $('#f_content').closest('.card').querySelector('.tabs button[data-tab="preview"]');
       if(tog) tog.click();
     };
-    $('#btn-save-bar').onclick = async function(){ await save(false); };
-    $('#btn-publish-bar').onclick = async function(){ await save(true); };
+    const btnSb = el('#btn-save-bar');
+    if(btnSb) btnSb.onclick = async function(){ await save(false); };
+    const btnPbb = el('#btn-publish-bar');
+    if(btnPbb) btnPbb.onclick = async function(){ await save(true); };
 
     // Bottom bar buttons
-    $('#btn-save-draft').onclick = async function(){ await save(false); };
-    $('#btn-publish').onclick = async function(){ await save(true); };
+    const btnSd = el('#btn-save-draft');
+    if(btnSd) btnSd.onclick = async function(){ await save(false); };
+    const btnPub = el('#btn-publish');
+    if(btnPub) btnPub.onclick = async function(){ await save(true); };
 
     // Cover tabs
-    $$('.imgtabs button').forEach(b => b.onclick = function(){
+    $$('.imgtabs button').forEach(b => { b.onclick = function(){
       F()._imgTab = this.dataset.tab;
       $$('.imgtabs button').forEach(x => x.classList.toggle('on', x === this));
-      $('#img-upload').style.display = this.dataset.tab === 'upload' ? 'block' : 'none';
-      $('#img-url').style.display = this.dataset.tab === 'url' ? 'block' : 'none';
-    });
+      const iu = el('#img-upload'); if(iu) iu.style.display = this.dataset.tab === 'upload' ? 'block' : 'none';
+      const iurl = el('#img-url'); if(iurl) iurl.style.display = this.dataset.tab === 'url' ? 'block' : 'none';
+    }; });
 
     applyFieldErrors();
     updateAll();
@@ -1187,41 +1267,37 @@
     if(t.slug){ errToggle('slug-err', !valSlug()); }
   }
   function errToggle(id, show){
-    const el = $(id);
-    if(el) el.classList.toggle('hidden', !show);
+    const e2 = el('#' + id);
+    if(e2) e2.classList.toggle('hidden', !show);
   }
 
   function updateAll(){
     const s = seoScore();
     const pub = requirePublish();
-    $('#score-big').textContent = s.score + ' / ' + s.max;
-    const col = s.score >= 12 ? '#34d399' : s.score >= 7 ? '#f59e0b' : '#f87171';
-    $('#score-big').style.color = col;
-    $('#seo-checks').innerHTML = s.checks.map(c => `<div class="item"><div class="dot ${c.pass ? 'ok' : 'bad'}"></div><div class="txt"><b>${esc(c.title)}</b><div class="hint">${esc(c.hint)}</div></div></div>`).join('');
-    const btn = $('#btn-publish');
-    const btnBar = $('#btn-publish-bar');
-    const msg = $('#publish-msg');
-    const why = $('#publish-why');
+    const sbBig = el('#score-big'); if(sbBig){ sbBig.textContent = s.score + ' / ' + s.max; sbBig.style.color = s.score >= 12 ? '#34d399' : s.score >= 7 ? '#f59e0b' : '#f87171'; }
+    const seoChecks = el('#seo-checks'); if(seoChecks){ seoChecks.innerHTML = s.checks.map(c => `<div class="item"><div class="dot ${c.pass ? 'ok' : 'bad'}"></div><div class="txt"><b>${esc(c.title)}</b><div class="hint">${esc(c.hint)}</div></div></div>`).join(''); }
+    const btn = el('#btn-publish');
+    const btnBar = el('#btn-publish-bar');
+    const msg = el('#publish-msg');
+    const why = el('#publish-why');
     const disabled = !pub.enabled;
-    btn.disabled = disabled;
-    btnBar.disabled = disabled;
-    btn.title = disabled ? 'Fix the items below before publishing' : '';
-    btnBar.title = disabled ? 'Fix the items below before publishing' : '';
-    msg.classList.toggle('show', !disabled);
-    if(!disabled){
-      why.innerHTML = '';
-    } else {
-      let reasons = [];
-      if(!pub.requiredOk) reasons.push('Fix required fields (title 40-65 chars, focus keyword, target reader, language).');
-      if(s.score < MIN_SCORE) reasons.push('SEO score is ' + s.score + '/15 (need ' + MIN_SCORE + ').');
-      if(!pub.manualOk) reasons.push('Tick all three manual checks.');
-      if(!pub.factsGate) reasons.push('Tick every fact in "Facts to Check".');
-      if(!F().facts_checked) reasons.push('Confirm "I have checked all facts".');
-      why.innerHTML = reasons.map(r => '<li><span class="dot"></span>' + esc(r) + '</li>').join('');
+    if(btn){ btn.disabled = disabled; btn.title = disabled ? 'Fix the items below before publishing' : ''; }
+    if(btnBar){ btnBar.disabled = disabled; btnBar.title = disabled ? 'Fix the items below before publishing' : ''; }
+    if(msg){ msg.classList.toggle('show', !disabled); }
+    if(why){
+      if(!disabled){ why.innerHTML = ''; }
+      else {
+        let reasons = [];
+        if(!pub.requiredOk) reasons.push('Fix required fields (title 40-65 chars, focus keyword, target reader, language).');
+        if(s.score < MIN_SCORE) reasons.push('SEO score is ' + s.score + '/15 (need ' + MIN_SCORE + ').');
+        if(!pub.manualOk) reasons.push('Tick all three manual checks.');
+        if(!pub.factsGate) reasons.push('Tick every fact in "Facts to Check".');
+        if(!F().facts_checked) reasons.push('Confirm "I have checked all facts".');
+        why.innerHTML = reasons.map(r => '<li><span class="dot"></span>' + esc(r) + '</li>').join('');
+      }
     }
-    $('#updated-label').textContent = state.unsaved ? 'Not saved yet' : fmtDate(new Date().toISOString());
-    const dot = $('#updated-label').previousElementSibling;
-    if(dot) dot.className = 'dot ' + (state.unsaved ? '' : 'ok');
+    const updLabel = el('#updated-label'); if(updLabel){ updLabel.textContent = state.unsaved ? 'Not saved yet' : fmtDate(new Date().toISOString()); }
+    if(updLabel){ const dot = updLabel.previousElementSibling; if(dot) dot.className = 'dot ' + (state.unsaved ? '' : 'ok'); }
   }
 
   async function save(publish){
@@ -1256,10 +1332,10 @@
     if(!F().target_reader.trim()){ toast('Enter a target reader', true); return; }
     if(!valSlug()){ toast('Fix the slug before saving', true); return; }
     state.busy = true;
-    $('#btn-save-draft').disabled = true;
-    $('#btn-publish').disabled = true;
-    $('#btn-save-bar').disabled = true;
-    $('#btn-publish-bar').disabled = true;
+    const btnSd2 = el('#btn-save-draft'); if(btnSd2) btnSd2.disabled = true;
+    const btnPub2 = el('#btn-publish'); if(btnPub2) btnPub2.disabled = true;
+    const btnSb2 = el('#btn-save-bar'); if(btnSb2) btnSb2.disabled = true;
+    const btnPbb2 = el('#btn-publish-bar'); if(btnPbb2) btnPbb2.disabled = true;
     try{
       let res;
       if(state.mode === 'edit' && state.id){
@@ -1279,10 +1355,10 @@
       toast(e.message, true);
     } finally {
       state.busy = false;
-      $('#btn-save-draft').disabled = false;
-      $('#btn-publish').disabled = false;
-      $('#btn-save-bar').disabled = false;
-      $('#btn-publish-bar').disabled = false;
+      if(btnSd2) btnSd2.disabled = false;
+      if(btnPub2) btnPub2.disabled = false;
+      if(btnSb2) btnSb2.disabled = false;
+      if(btnPbb2) btnPbb2.disabled = false;
       updateAll();
     }
   }
@@ -1323,13 +1399,13 @@
     F().manual_ticks = p.manual_ticks && typeof p.manual_ticks === 'object' ? p.manual_ticks : { readFull: false, expTrue: false, imagesOwn: false, factIndexes: [] };
     state.factTicks = new Set((F().manual_ticks.factIndexes || []).map(Number).filter(x => !isNaN(x)));
     if(F().cover_url){ state.coverUrlValid = true; }
-    $('#f_status').value = F().status;
-    $('#f_published_at').value = F().published_at ? toLocal(F().published_at) : '';
-    $('#tick_facts').checked = !!F().facts_checked;
-    $('#toggle_noindex').checked = !!F().noindex;
-    $('#mt_read').checked = !!F().manual_ticks.readFull;
-    $('#mt_exp').checked = !!F().manual_ticks.expTrue;
-    $('#mt_img').checked = !!F().manual_ticks.imagesOwn;
+    const fs5 = el('#f_status'); if(fs5) fs5.value = F().status;
+    const fpa2 = el('#f_published_at'); if(fpa2) fpa2.value = F().published_at ? toLocal(F().published_at) : '';
+    const tf2 = el('#tick_facts'); if(tf2) tf2.checked = !!F().facts_checked;
+    const tg2 = el('#toggle_noindex'); if(tg2) tg2.checked = !!F().noindex;
+    const mtr2 = el('#mt_read'); if(mtr2) mtr2.checked = !!F().manual_ticks.readFull;
+    const mte2 = el('#mt_exp'); if(mte2) mte2.checked = !!F().manual_ticks.expTrue;
+    const mti2 = el('#mt_img'); if(mti2) mti2.checked = !!F().manual_ticks.imagesOwn;
     document.title = 'Edit · ' + esc(F().title) + ' · Admin';
   }
 

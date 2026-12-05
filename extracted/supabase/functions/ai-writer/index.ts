@@ -1,7 +1,14 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY');
+const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
+const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+
+// In-memory rate limiter: { userId: { count, resetAt } }
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_MAX = 30;      // requests per window
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,33 +23,46 @@ function json(body: Record<string, unknown>, status = 200) {
   });
 }
 
+function checkRateLimit(userId: string): { ok: boolean; retryAfter?: number } {
+  const now = Date.now();
+  const entry = rateLimitMap.get(userId);
+  if (!entry || now > entry.resetAt) {
+    rateLimitMap.set(userId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return { ok: true };
+  }
+  if (entry.count >= RATE_LIMIT_MAX) {
+    return { ok: false, retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
+  }
+  entry.count++;
+  return { ok: true };
+}
+
 /* ------------------------------------------------------------------ */
-/* Single LLM helper. Provider: OpenAI. To swap providers, replace    */
-/* the call inside chat() and keep the mode dispatch unchanged.       */
+/* Single LLM helper. Provider: Google Gemini (free tier flash).      */
+/* To swap providers, replace the call inside chat() and keep the     */
+/* mode/action dispatch unchanged.                                    */
 /* ------------------------------------------------------------------ */
 async function chat(system: string, user: string, maxTokens: number, temperature: number): Promise<string> {
-  if (!OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is not configured on the server');
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${OPENAI_API_KEY}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o-mini',
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user }
-      ],
-      temperature,
-      max_tokens: maxTokens
-    })
-  });
+  if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not configured on the server');
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: system + '\n\n---\n\n' + user }] }],
+        generationConfig: {
+          maxOutputTokens: maxTokens,
+          temperature,
+        },
+      }),
+    }
+  );
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.error?.message || 'AI request failed');
+    throw new Error(data.error?.message || 'Gemini request failed');
   }
-  return data.choices?.[0]?.message?.content || '';
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
 }
 
 /* System prompt shared by every mode. It forces the AI to write in the   */
@@ -61,19 +81,19 @@ Voice rules (strict):
 - Every section should sound like it comes from real practice, not a generic guide.
 - When you state a fact, stat, date, number or name that the author must verify, append it to the "facts" list in the response.
 
-Return exactly the JSON shape requested for each mode. No markdown fences, no extra prose.`;
+Return exactly the JSON shape requested for each action. No markdown fences, no extra prose.`;
 
 /* ------------------------------------------------------------------ */
-/* Mode prompts                                                       */
+/* Action prompts                                                     */
 /* ------------------------------------------------------------------ */
-function promptFor(mode: string, b: any): string {
+function promptFor(action: string, b: any): string {
   const { title, content, focus_keyword, language, experience_notes, target_reader, slug, excerpt, cover_alt, category, tags } = b;
   const notes = experience_notes ? `\nExperience notes (use only these):\n${experience_notes}` : '';
   const reader = target_reader ? `\nTarget reader: ${target_reader}` : '';
   const lang = language || 'English';
 
-  switch (mode) {
-    case 'draft':
+  switch (action) {
+    case 'full_draft':
       return `Write a complete blog article draft in ${lang} for Punit Kundu.
 Focus keyword: ${focus_keyword || '(none provided)'}${notes}${reader}
 
@@ -107,7 +127,7 @@ Focus keyword: ${focus_keyword || '(none)'}
 ${content ? 'Content (first part): ' + content.slice(0, 1500) : ''}
 Return only the excerpt text, nothing else.`;
 
-    case 'seo_title':
+    case 'meta_title':
       return `Write an SEO title (max 60 characters) in ${lang}.
 Title: ${title || '(none)'}
 Focus keyword: ${focus_keyword || '(none)'}
@@ -191,48 +211,69 @@ serve(async (req) => {
   }
 
   try {
-    const b = await req.json();
-    const { mode } = b;
-    if (!mode) return json({ error: "mode is required" }, 400);
+    // --- Auth check: only logged-in admins may call ---
+    const authHeader = req.headers.get('Authorization');
+    let userId: string | null = null;
+    if (authHeader && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
+      try {
+        const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+        const { data: { user }, error: authErr } = await sbAdmin.auth.getUser(authHeader.replace('Bearer ', ''));
+        if (!authErr && user) {
+          userId = user.id;
+        }
+      } catch {}
+    }
+    if (!userId) {
+      return json({ error: 'Authentication required. Sign in as admin.' }, 401);
+    }
 
-    const prompt = promptFor(mode, b);
-    if (!prompt) return json({ error: "Invalid mode" }, 400);
+    // --- Rate limiting ---
+    const rl = checkRateLimit(userId);
+    if (!rl.ok) {
+      return json({ error: `Rate limit exceeded. Try again in ${rl.retryAfter || 60} seconds.` }, 429);
+    }
+
+    const b = await req.json();
+    const { action } = b;
+    if (!action) return json({ error: "action is required" }, 400);
+
+    const prompt = promptFor(action, b);
+    if (!prompt) return json({ error: "Invalid action" }, 400);
 
     let maxTokens = 1200, temperature = 0.5;
-    if (mode === 'draft') { maxTokens = 2500; temperature = 0.6; }
-    else if (mode === 'title' || mode === 'slug' || mode === 'category') { maxTokens = 400; temperature = 0.5; }
-    else if (mode === 'excerpt' || mode === 'seo_title' || mode === 'meta_description' || mode === 'alt_text') { maxTokens = 250; temperature = 0.4; }
-    else if (mode === 'tags' || mode === 'faq' || mode === 'facts' || mode === 'internal_links') { maxTokens = 900; temperature = 0.5; }
-    else if (mode === 'improve' || mode === 'continue') { maxTokens = 1800; temperature = 0.5; }
+    if (action === 'full_draft') { maxTokens = 2500; temperature = 0.6; }
+    else if (action === 'title' || action === 'slug' || action === 'category') { maxTokens = 400; temperature = 0.5; }
+    else if (action === 'excerpt' || action === 'meta_title' || action === 'meta_description' || action === 'alt_text') { maxTokens = 250; temperature = 0.4; }
+    else if (action === 'tags' || action === 'faq' || action === 'facts' || action === 'internal_links') { maxTokens = 900; temperature = 0.5; }
+    else if (action === 'improve' || action === 'continue') { maxTokens = 1800; temperature = 0.5; }
 
     const text = await chat(SYSTEM_PROMPT, prompt, maxTokens, temperature);
 
-    // Parse JSON for structured modes, raw text otherwise.
+    // Parse JSON for structured actions, raw text otherwise.
     const structured = ['title','slug','tags','faq','facts','internal_links'];
-    if (structured.includes(mode)) {
-      let parsed;
+    if (structured.includes(action)) {
+      let parsed: any[] = [];
       try { parsed = JSON.parse(text); } catch {
-        // Try to extract a JSON array from the text
         const m = text.match(/\[[\s\S]*\]/);
         parsed = m ? JSON.parse(m[0]) : [];
       }
       if (!Array.isArray(parsed)) parsed = [];
-      return json({ [mode]: parsed });
+      return json({ [action]: parsed });
     }
 
-    if (mode === 'draft') {
+    if (action === 'full_draft') {
       let parsed = { title: '', content: text, facts: [], headings: [] };
       try { parsed = JSON.parse(text); } catch {
-        // Not JSON: treat whole text as content, extract a title from first H2/H1 line
         const titleLine = text.match(/^#+\s+(.+)$/m);
         parsed = { title: titleLine ? titleLine[1].trim() : '', content: text, facts: [], headings: [] };
       }
       return json(parsed);
     }
 
-    return json({ [mode]: text.trim() });
+    return json({ [action]: text.trim() });
 
   } catch (err) {
-    return json({ error: err instanceof Error ? err.message : 'AI request failed' }, 500);
+    const message = err instanceof Error ? err.message : 'AI request failed';
+    return json({ error: message }, 500);
   }
 });

@@ -370,8 +370,18 @@ function lineSel(ta, pre){
   ta.setRangeText(sel.split('\n').map(l => pre + l).join('\n'), s, e, 'end'); ta.focus();
 }
 async function callAI(body){
-  const { data, error } = await sb.functions.invoke('ai-writer', { body });
-  if(error){ let m = error.message; try{ const j = await error.context.json(); m = j.error || m; }catch(e){} throw new Error(m); }
+  if(!sb || !sb.functions){
+    throw new Error('Supabase client not initialized. AI backend not reachable.');
+  }
+  const { data, error } = await sb.functions.invoke('ai-writer', { body: { ...body, action: body.action || body.mode } });
+  if(error){
+    let m = error.message;
+    if(m && m.includes('fetch')) m = 'AI backend not reachable. Check your network and Supabase configuration.';
+    if(m && (m.includes('401') || m.includes('403'))) m = 'AI backend rejected the request. Sign in again.';
+    if(m && m.includes('GEMINI_API_KEY')) m = 'AI key missing: add GEMINI_API_KEY to Supabase Edge Function secrets.';
+    try{ const j = await error.context.json(); m = j.error || m; }catch(e){}
+    throw new Error(m);
+  }
   if(data && data.error) throw new Error(data.error);
   return data;
 }

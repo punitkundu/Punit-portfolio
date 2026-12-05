@@ -79,6 +79,15 @@ h1{font:400 clamp(48px,10vw,88px)/.95 var(--bb);letter-spacing:.02em;margin:0 0 
 .bc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:400 11px var(--mono);letter-spacing:.1em;color:var(--mu);margin-bottom:26px}.bc a:hover{color:var(--gold)}.bc [aria-current]{color:var(--tx);max-width:42ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toc{background:var(--pn);border:1px solid var(--ln);border-left:4px solid var(--gold);border-radius:8px;padding:18px 22px;margin:0 0 34px}.toc .tt{font:500 11px var(--mono);letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin-bottom:10px}.toc ol{margin:0;padding-left:20px;display:grid;gap:6px}.toc a{color:#c3cfc8}.toc a:hover{color:var(--gold)}
 .rel h2{font:400 38px var(--bb);letter-spacing:.03em;margin:0 0 20px}
+.faqacc{margin:0 0 40px;border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.faqacc .item{border-bottom:1px solid var(--ln)}
+.faqacc .item:last-child{border-bottom:0}
+.faqacc .q{display:flex;justify-content:space-between;align-items:center;padding:16px 22px;cursor:pointer;font:500 15px Inter,sans-serif;color:var(--tx);background:transparent;border:0;width:100%;text-align:left}
+.faqacc .q:hover{background:var(--pn2)}
+.faqacc .q .arr{font-size:12px;color:var(--gold);transition:transform .2s}
+.faqacc .q.open .arr{transform:rotate(180deg)}
+.faqacc .a{padding:0 22px;color:#b7c4bc;font-size:15px;line-height:1.7;max-height:0;overflow:hidden;transition:max-height .3s ease,padding .3s ease}
+.faqacc .a.open{padding:14px 22px;max-height:500px}
 footer{padding:26px 0 40px;text-align:center;font:400 10px var(--mono);letter-spacing:.22em;color:var(--mu);border-top:1px solid var(--ln)}
 @media(max-width:900px){.grid{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.top nav{gap:14px}.au{flex-direction:column;text-align:center}}
@@ -178,6 +187,7 @@ function post(slug){
     var tg=tags(p.tags);
     app.innerHTML='<article class="wrap narrow art"><nav class="bc" aria-label="Breadcrumb"><a href="/">Home</a><span>/</span><a href="/blog">Blog</a><span>/</span><span aria-current="page">'+esc(p.title)+'</span></nav>'+(tg[0]?'<div class="tg">'+tg.map(esc).join(' · ')+'</div>':'')+'<h1>'+esc(p.title)+'</h1><div class="meta"><span>By Punit Kundu</span><span>'+fd(p.published_at)+'</span><span>'+(p.read_minutes||1)+' min read</span>'+(new Date(p.updated_at)-new Date(p.published_at)>864e5?'<span>Updated '+fd(p.updated_at)+'</span>':'')+'</div>'+
       (p.cover_url?'<img class="cover" src="'+esc(p.cover_url)+'" alt="'+esc(p.title)+'" onerror="this.parentNode.innerHTML=\'<div class=\\\'ph\\\' style=\\\'background:linear-gradient(135deg,#8fa398,rgba(0,0,0,0.4));height:300px;width:100%;\\'></div>\'" loading="lazy" referrerpolicy="no-referrer" decoding="async">':'')+'<div class="toc" id="toc" hidden></div><div class="prose">'+md(p.content)+'</div>'+
+      (p.faqs && p.faqs.length?'<div class="faqacc" id="faqacc">'+p.faqs.map(function(f,i){return'<div class="item"><button class="q" onclick="this.classList.toggle(\'open\');var a=this.nextElementSibling;if(a){var o=a.classList.toggle(\'open\');a.style.maxHeight=o?a.scrollHeight+\'px\':0;this.querySelector(\'.arr\').textContent=o?\'▲\':\'▼\';}"><span>'+esc(f.q)+'</span><span class="arr">▼</span></button><div class="a">'+esc(f.a)+'</div></div>'}).join('')+'</div>':'')+
       '<div class="share"><span>Share</span><a target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+url)+'">WhatsApp</a><a target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(url)+'">LinkedIn</a><a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text='+encodeURIComponent(p.title)+'&url='+encodeURIComponent(url)+'">X</a><button type="button" id="cp">Copy link</button></div>'+
       '<div class="au"><img src="/assets/profile-blazer.jpg" alt="Punit Kundu" width="72" height="72"><div><b>PUNIT KUNDU</b><span>Fast bowler from Kaithal, Haryana, founder of <a href="https://kundu-naturals.vercel.app/" target="_blank" rel="noopener">Kundu Naturals</a>, video editor and AI developer. <a href="/">See my portfolio</a>.</span></div></div>'+
       '<section class="rel" id="rel"></section></article>';
