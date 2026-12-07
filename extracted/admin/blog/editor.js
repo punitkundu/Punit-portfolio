@@ -640,6 +640,14 @@
     return sugg.filter(t => !F().tags.includes(t)).map(t => `<button data-t="${t}">${esc(t)}</button>`).join('');
   }
 
+  /* Focus a field and scroll it into view so the user lands on the empty required field. */
+  function focusField(id){
+    const e = el('#' + id);
+    if(!e) return;
+    e.focus();
+    try{ e.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }); }catch(_){}
+  }
+
   /* ---------- event wiring ---------- */
   function wireEvents(){
     function trackInput(id, key){
@@ -659,12 +667,14 @@
     trackInput('f_slug','slug');
 
     const e1 = el('#f_focus'); if(e1) e1.oninput = function(){
+      F().focus_keyword = this.value;
       state.touched.focus = true;
       applyFieldErrors();
       const ee = el('#focus-err'); if(ee) ee.textContent = F().focus_keyword.trim() ? '' : 'Enter the focus keyword';
       updateAll();
     };
     const e2 = el('#f_exp'); if(e2) e2.oninput = function(){
+      F().experience_notes = this.value;
       state.touched.exp = true;
       applyFieldErrors();
       const n = expPoints().length;
@@ -672,6 +682,7 @@
       updateAll();
     };
     const e3 = el('#f_target'); if(e3) e3.oninput = function(){
+      F().target_reader = this.value;
       state.touched.target = true;
       applyFieldErrors();
       const te = el('#target-err'); if(te) te.textContent = F().target_reader.trim() ? '' : 'Write one specific reader line';
@@ -681,6 +692,12 @@
       state.touched.language = true;
       applyFieldErrors();
       F().language = this.value;
+      updateAll();
+    };
+
+    // Category select has no oninput tracker above: keep state in sync when the user picks one.
+    const fCat = el('#f_category'); if(fCat) fCat.onchange = function(){
+      F().category = this.value;
       updateAll();
     };
     const e5 = el('#f_title'); if(e5){
@@ -898,7 +915,7 @@
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ mode: 'alt_text', cover_alt: F().cover_alt || F().title, focus_keyword: F().focus_keyword, language: F().language });
+        const r = await aiInvoke({ action: 'alt_text', cover_alt: F().cover_alt || F().title, focus_keyword: F().focus_keyword, language: F().language });
         const alt = typeof r === 'string' ? r : (r.alt_text || '');
         if(alt){ F().cover_alt = alt; const fa = el('#f_cover_alt'); if(fa) fa.value = alt; const ac2 = el('#alt-count'); if(ac2) ac2.innerHTML = '<b>' + (alt || '').split(' ').filter(Boolean).length + '</b>/15 words'; toast('Alt text generated'); }
       } catch(e){ toast(e.message, true); }
@@ -1157,8 +1174,8 @@
       const btn = this; const txt = btn.textContent;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ action: 'seo_title', title: F().title, focus_keyword: F().focus_keyword, content: F().content, language: F().language });
-        const st = typeof r === 'string' ? r : (r.seo_title || '');
+        const r = await aiInvoke({ action: 'meta_title', title: F().title, focus_keyword: F().focus_keyword, content: F().content, language: F().language });
+        const st = typeof r === 'string' ? r : (r.meta_title || r.seo_title || '');
         if(st){ F().seo_title = st; const fst = el('#f_seo_title'); if(fst) fst.value = F().seo_title; const stc = el('#seotitle-count'); if(stc) stc.innerHTML = '<b>' + F().seo_title.length + '</b>/60'; toast('SEO title generated'); }
       } catch(e){ toast(e.message, true); }
       finally { btn.textContent = txt; btn.disabled = false; }
@@ -1183,12 +1200,16 @@
     const btnGd = el('#btn-gen-draft');
     if(btnGd) btnGd.onclick = async function(){
       const btn = this; const txt = btn.textContent;
-      if(!F().focus_keyword.trim()){ toast('Enter a focus keyword first', true); return; }
-      if(!F().target_reader.trim()){ toast('Enter a target reader first', true); return; }
+      const fkEl = el('#f_focus');
+      const fkVal = (F().focus_keyword || '').trim() || (fkEl ? fkEl.value.trim() : '');
+      if(!fkVal){ focusField('f_focus'); toast('Enter a focus keyword', true); return; }
+      const trEl = el('#f_target');
+      const trVal = (F().target_reader || '').trim() || (trEl ? trEl.value.trim() : '');
+      if(!trVal){ focusField('f_target'); toast('Enter a target reader', true); return; }
       if(F().content.trim() && !confirm('Replace the current article with a new AI draft?')) return;
       btn.textContent = 'Loading...'; btn.disabled = true;
       try{
-        const r = await aiInvoke({ action: 'full_draft', topic: F().title || F().focus_keyword, keyword: F().focus_keyword, language: F().language, experience_notes: F().experience_notes, target_reader: F().target_reader, words: 1200 });
+        const r = await aiInvoke({ action: 'full_draft', title: F().title || F().focus_keyword, focus_keyword: F().focus_keyword, language: F().language, experience_notes: F().experience_notes, target_reader: F().target_reader, words: 1200 });
         if(r.title && !F().title){ F().title = r.title; const ft2 = el('#f_title'); if(ft2) ft2.value = F().title; const tc3 = el('#title-count'); if(tc3) tc3.innerHTML = '<b>' + F().title.length + '</b>/65'; if(!state.titleTouched){ F().slug = slugify(F().title); const fs4 = el('#f_slug'); if(fs4) fs4.value = F().slug; } }
         if(r.content){ F().content = r.content; const fc4 = el('#f_content'); if(fc4){ fc4.value = F().content; fc4.dispatchEvent(new Event('input')); } }
         if(Array.isArray(r.facts)){ F().facts = r.facts.map(String).filter(Boolean); state.factTicks = new Set(F().facts.map((_, i) => i)); renderFactsUI(); }
@@ -1327,9 +1348,9 @@
       internal_links: F().internal_links, faqs: F().faq,
       manual_ticks: F().manual_ticks, seo_score: seoScore().score
     };
-    if(!F().title.trim() || F().title.length < 40 || F().title.length > 65){ toast('Title must be 40-65 characters', true); return; }
-    if(!F().focus_keyword.trim()){ toast('Enter a focus keyword', true); return; }
-    if(!F().target_reader.trim()){ toast('Enter a target reader', true); return; }
+    if(!F().title.trim() || F().title.length < 40 || F().title.length > 65){ toast('Title must be 40-65 characters', true); focusField('f_title'); return; }
+    if(!F().focus_keyword.trim()){ toast('Enter a focus keyword', true); focusField('f_focus'); return; }
+    if(!F().target_reader.trim()){ toast('Enter a target reader', true); focusField('f_target'); return; }
     if(!valSlug()){ toast('Fix the slug before saving', true); return; }
     state.busy = true;
     const btnSd2 = el('#btn-save-draft'); if(btnSd2) btnSd2.disabled = true;

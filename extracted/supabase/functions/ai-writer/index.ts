@@ -234,34 +234,50 @@ serve(async (req) => {
     }
 
     const b = await req.json();
-    const { action } = b;
-    if (!action) return json({ error: "action is required" }, 400);
+    const { action, mode } = b;
+    let act = action ?? mode;
+    if (!act) return json({ error: "action (or mode) is required" }, 400);
 
-    const prompt = promptFor(action, b);
+    // Accepted modes. `seo_title` is kept as a working alias for `meta_title`.
+    const ACCEPTED_MODES = [
+      'full_draft','title','slug','excerpt','meta_title','meta_description',
+      'alt_text','category','tags','faq','facts','improve','continue','internal_links'
+    ];
+    const normalized = act === 'seo_title' ? 'meta_title' : act;
+    if (!ACCEPTED_MODES.includes(normalized)) {
+      return json({
+        error: `Unknown mode "${act}". Accepted modes: ${ACCEPTED_MODES.join(', ')}`,
+        acceptedModes: ACCEPTED_MODES,
+        received: act,
+      }, 400);
+    }
+    act = normalized; // canonical name for prompts + response keys
+
+    const prompt = promptFor(act, b);
     if (!prompt) return json({ error: "Invalid action" }, 400);
 
     let maxTokens = 1200, temperature = 0.5;
-    if (action === 'full_draft') { maxTokens = 2500; temperature = 0.6; }
-    else if (action === 'title' || action === 'slug' || action === 'category') { maxTokens = 400; temperature = 0.5; }
-    else if (action === 'excerpt' || action === 'meta_title' || action === 'meta_description' || action === 'alt_text') { maxTokens = 250; temperature = 0.4; }
-    else if (action === 'tags' || action === 'faq' || action === 'facts' || action === 'internal_links') { maxTokens = 900; temperature = 0.5; }
-    else if (action === 'improve' || action === 'continue') { maxTokens = 1800; temperature = 0.5; }
+    if (act === 'full_draft') { maxTokens = 2500; temperature = 0.6; }
+    else if (act === 'title' || act === 'slug' || act === 'category') { maxTokens = 400; temperature = 0.5; }
+    else if (act === 'excerpt' || act === 'meta_title' || act === 'meta_description' || act === 'alt_text') { maxTokens = 250; temperature = 0.4; }
+    else if (act === 'tags' || act === 'faq' || act === 'facts' || act === 'internal_links') { maxTokens = 900; temperature = 0.5; }
+    else if (act === 'improve' || act === 'continue') { maxTokens = 1800; temperature = 0.5; }
 
     const text = await chat(SYSTEM_PROMPT, prompt, maxTokens, temperature);
 
     // Parse JSON for structured actions, raw text otherwise.
     const structured = ['title','slug','tags','faq','facts','internal_links'];
-    if (structured.includes(action)) {
+    if (structured.includes(act)) {
       let parsed: any[] = [];
       try { parsed = JSON.parse(text); } catch {
         const m = text.match(/\[[\s\S]*\]/);
         parsed = m ? JSON.parse(m[0]) : [];
       }
       if (!Array.isArray(parsed)) parsed = [];
-      return json({ [action]: parsed });
+      return json({ [act]: parsed });
     }
 
-    if (action === 'full_draft') {
+    if (act === 'full_draft') {
       let parsed = { title: '', content: text, facts: [], headings: [] };
       try { parsed = JSON.parse(text); } catch {
         const titleLine = text.match(/^#+\s+(.+)$/m);
@@ -270,7 +286,7 @@ serve(async (req) => {
       return json(parsed);
     }
 
-    return json({ [action]: text.trim() });
+    return json({ [act]: text.trim() });
 
   } catch (err) {
     const message = err instanceof Error ? err.message : 'AI request failed';

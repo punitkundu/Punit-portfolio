@@ -129,3 +129,34 @@ Single LLM provider: OpenAI (the provider the repo already used), behind one `ch
 - Optionally set `RESEND_FROM` to a verified sender, for example `Punit Kundu <hello@yourdomain.com>`.
 - The admin panel invokes `send-reply` and requires an authenticated Supabase admin session.
 - Until the function and `RESEND_API_KEY` are configured, the admin reply button will return a service configuration error.
+
+## Bug fixes
+
+- Blog Agent AI buttons read a stale/empty focus keyword (and experience notes / target reader / category).
+  - Root cause: in `extracted/admin/blog/editor.js` `wireEvents()`, the `#f_focus`, `#f_exp` and `#f_target` `oninput` handlers never wrote back to `state.form` (`F().focus_keyword` / `F().experience_notes` / `F().target_reader` stayed `''`), so every AI button read an empty value and showed "Enter a focus keyword". `#f_category` also had no change handler.
+  - Fix (all in `extracted/admin/blog/editor.js`):
+    - Line 644: added `focusField(id)` helper (focus + smooth scroll to an empty required field).
+    - Lines 670, 677, 685: `#f_focus` / `#f_exp` / `#f_target` now do `F().focus_keyword = this.value` / `F().experience_notes = this.value` / `F().target_reader = this.value` on input — one source of truth.
+    - Lines 699-701: added `#f_category` `onchange` handler so `F().category` stays in sync.
+    - Lines 1204-1208: "Generate full draft" validation now reads state with a live-DOM trimmed fallback, shows field-specific messages ("Enter a focus keyword" / "Enter a target reader") only when truly empty after trim, and focuses/scrolls to the empty field.
+    - Lines 1351-1353: `save()` now focuses/scrolls to the empty title / focus-keyword / target-reader field.
+  - Verified with a headless Playwright test (Supabase stubbed, no secrets/network needed): typing a keyword then clicking every AI button produces zero console/page errors, never shows "Enter a focus keyword", and all 13 AI calls carry the typed keyword/notes/reader.
+
+- Blog Agent AI buttons hit the backend with a mode the backend rejected ("Unknown mode"/"Invalid action").
+  - Root cause: frontend `editor.js` sent `action: 'seo_title'` but `extracted/supabase/functions/ai-writer/index.ts` only accepts `meta_title` (no `seo_title` case). The backend also read only the `action` field (not `mode`) and returned a generic "Invalid action" without listing accepted modes.
+  - Fix:
+    - Backend (`extracted/supabase/functions/ai-writer/index.ts`): reads both `action` and `mode` (`action ?? mode`); accepts `seo_title` as a working alias for `meta_title`; defines `ACCEPTED_MODES` (full_draft, title, slug, excerpt, meta_title, meta_description, alt_text, category, tags, faq, facts, improve, continue, internal_links); unknown mode returns a useful error `{ error: 'Unknown mode "X". Accepted modes: ...', acceptedModes, received }` with HTTP 400, which the frontend toast surfaces.
+    - Frontend (`extracted/admin/blog/editor.js`): line 918 `mode: 'alt_text'` → `action: 'alt_text'`; line 1177 `action: 'seo_title'` → `action: 'meta_title'`; line 1178 reads `r.meta_title || r.seo_title`; line 1212 `full_draft` now sends `title:` and `focus_keyword:` (was `topic:`/`keyword:`) to match backend field names.
+  - Verified with a contract test replicating the backend's mode validation: all 14 frontend AI payloads map to an accepted mode; `mode:` field and `seo_title` alias still work (backward compat); unknown mode returns a useful error listing accepted modes + the received value.
+  - Deploy: the Supabase Edge Function `ai-writer` must be (re)deployed. See deploy instructions below.
+
+## Deploy instructions (ai-writer Edge Function)
+
+The function name to deploy is `ai-writer`. Project ref: `jfkwbegzgjojypflcefx`.
+
+1. Login (once): `npx supabase login`
+2. Link (if not already linked): `npx supabase link --project-ref jfkwbegzgjojypflcefx`
+3. Deploy the function: `npx supabase functions deploy ai-writer --project-ref jfkwbegzgjojypflcefx`
+4. Set secrets (never commit real keys): `npx supabase secrets set GEMINI_API_KEY=<your-key> --project-ref jfkwbegzgjojypflcefx`
+   - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are supplied automatically by Supabase when the function runs; `GEMINI_API_KEY` must be set manually.
+5. Verify the deployed code matches `extracted/supabase/functions/ai-writer/index.ts` (the deployed copy may be older than the repo — redeploy after any change).
