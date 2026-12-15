@@ -96,10 +96,10 @@ Every AI button shows a loading spinner + disabled state, handles errors with a 
 `blog_posts` now includes all Blog Agent fields: title, slug (unique), excerpt, content (markdown), cover_url, cover_alt, cover_source ('upload' or 'url'), category, tags (comma text), seo_title, meta_description, canonical_url, focus_keyword, experience_notes, target_reader, language, status, published, published_at, author_name, read_minutes, noindex, facts (jsonb), facts_checked, internal_links (jsonb), headings, faqs (jsonb), manual_ticks (jsonb), seo_score, created_at, updated_at. A migration block adds missing columns to existing projects. RLS: public reads only published posts whose `published_at` has passed; authenticated admin has full access. Images upload to the public `portfolio` storage bucket (cover_source='upload') or are saved as link-only (cover_source='url'); only the URL string is stored, never the image bytes.
 
 ### AI (server side, `extracted/supabase/functions/ai-writer/index.ts`)
-Single LLM provider: OpenAI (the provider the repo already used), behind one `chat()` helper so the provider can be swapped. All AI calls go through the Edge Function; `OPENAI_API_KEY` lives only in Supabase Edge Function env, never in browser code. Endpoints/modes: draft (full draft from brief), title, slug, excerpt, seo_title, meta_description, alt_text, category, tags, faq, facts, internal_links, improve, continue, seo. System prompt forces the author's real voice using only experience notes, no invented stats/quotes/names, chosen language, H2/H3 only (no H1), keyword naturally in first lines and an H2, and flags fact-check claims.
+Single LLM provider: Google Gemini (free tier flash), behind one `chat()` helper so the provider can be swapped. All AI calls go through the Edge Function; `GEMINI_API_KEY` lives only in Supabase Edge Function env, never in browser code. Endpoints/modes: draft (full draft from brief), title, slug, excerpt, meta_title (alias seo_title), meta_description, alt_text, category, tags, faq, facts, internal_links, improve, continue, seo. System prompt forces the author's real voice using only experience notes, no invented stats/quotes/names, chosen language, H2/H3 only (no H1), keyword naturally in first lines and an H2, and flags fact-check claims.
 
 ### Env keys to set (Supabase → Edge Functions → Environment variables; see `.env.example`)
-- `OPENAI_API_KEY` — required for every AI button.
+- `GEMINI_API_KEY` — required for every AI button.
 - `RESEND_API_KEY` + `RESEND_FROM` — for admin reply (existing send-reply function).
 
 ### Public blog (`extracted/blog.html`)
@@ -112,9 +112,9 @@ Single LLM provider: OpenAI (the provider the repo already used), behind one `ch
 ### How to run / test
 1. Serve `extracted/` on port 8000: `cd extracted && python3 -m http.server 8000`
 2. Add an admin user in Supabase → Authentication → Users → Add user (signups are disabled on this instance).
-3. Deploy `extracted/supabase/functions/ai-writer/index.ts` as the `ai-writer` Edge Function and set `OPENAI_API_KEY`.
+3. Deploy `extracted/supabase/functions/ai-writer/index.ts` as the `ai-writer` Edge Function and set `GEMINI_API_KEY`.
 4. Run `extracted/supabase/schema.sql` (or the migration block) in the Supabase SQL Editor.
-5. Set `OPENAI_API_KEY`, `RESEND_API_KEY` in Supabase Edge Function env (per `.env.example`).
+5. Set `GEMINI_API_KEY`, `RESEND_API_KEY` in Supabase Edge Function env (per `.env.example`).
 6. JS syntax validated with `node --check`. Public blog read tested against live Supabase (3 published posts returned). Full write/publish flow requires an authenticated admin session + deployed AI function.
 
 ## Notes
@@ -160,3 +160,75 @@ The function name to deploy is `ai-writer`. Project ref: `jfkwbegzgjojypflcefx`.
 4. Set secrets (never commit real keys): `npx supabase secrets set GEMINI_API_KEY=<your-key> --project-ref jfkwbegzgjojypflcefx`
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are supplied automatically by Supabase when the function runs; `GEMINI_API_KEY` must be set manually.
 5. Verify the deployed code matches `extracted/supabase/functions/ai-writer/index.ts` (the deployed copy may be older than the repo — redeploy after any change).
+
+## Auto Blog Agent (fully automatic blog publishing)
+
+The Auto Blog Agent is a new Edge Function (`auto-blog-agent`) plus admin UI that researches topics with real sources, writes complete SEO blog posts, creates/finds cover images, and saves them automatically.
+
+### New database tables
+- `auto_blog_settings` — ON/OFF switch, mode (draft/auto_publish), schedule (posts/week, days, time, Asia/Kolkata), AI daily cap
+- `topic_queue` — topics with status (queued/used/skipped), focus keyword, language, source (manual/ai_suggested)
+- `auto_blog_run_log` — run history (time, topic, result, status, errors, post link)
+- `blog_posts` extended: `sources` (jsonb), `is_ai_generated` (boolean), `sources_verified` (boolean), `auto_run_id` (uuid)
+
+### Automation modes (saved in database)
+- **Mode A "Draft for approval" (DEFAULT)**: Agent creates complete drafts automatically. You review in admin and press Approve to publish.
+- **Mode B "Auto-publish"**: Publishes automatically ONLY if all quality gates pass; otherwise saved as draft with failed-check list. Auto-publish is OFF by default.
+- Global ON/OFF switch + "Run now" button for manual test run.
+
+### Schedule
+- Admin settings: posts per week (1-7), days (e.g. Mon,Wed,Fri), time (HH:MM Asia/Kolkata), max 1 post per day.
+- Implemented via Supabase `pg_cron` + `pg_net` calling the Edge Function. See the commented SQL block at the bottom of `schema.sql` — run it in Supabase SQL Editor.
+- The scheduled endpoint is protected by `x-auto-blog-secret` header (`AUTO_BLOG_SECRET` env var).
+
+### Topic engine
+- "Topic queue" table: you can add, edit, delete topics.
+- "Suggest 10 topics with AI" button generates topics based on your niches (cricket/fast bowling, fitness, injury prevention, digital marketing with AI, organic food, AI tools), avoiding duplicates.
+- Agent picks the next queued topic and refuses duplicate/near-duplicate topics of existing posts.
+
+### Research with real sources (most important)
+- Uses Gemini with Google Search grounding so facts come from current web sources, not model memory.
+- Only authoritative sources (official bodies, universities, established journals, reputable publishers). Never social media or random blogs as the only source.
+- Never invents quotes, studies, statistics, links, or personal experiences.
+- Stores sources (title, URL, publisher) with the post.
+- Public blog shows a "Sources" section with clickable links at the end of AI-generated posts.
+- Claims go into the existing "Facts to Check" list with source links.
+- Health/injury/diet topics: includes "talk to a doctor or physiotherapist" note, no treatment/dosage claims, NEVER auto-published (forced to Mode A).
+- Auto posts never contain fake first-person stories. If personal experience would help, a `[Add your real experience here]` placeholder is added and the post is forced to Mode A.
+
+### Writing
+- Language per topic (English/Hindi/Hinglish), 1000-1500 words, H2/H3 only (no H1).
+- Focus keyword in title, slug, first lines, one H2, and meta description.
+- Short paragraphs, useful and specific, no filler. 3-5 FAQs, 3-8 tags, one category.
+- Internal links to 2-3 existing published posts. Excerpt (≤200), SEO title (≤60), meta description (140-160), alt text.
+- Fills ALL existing editor fields so the post looks like one written through the editor.
+
+### Image (good quality, no copyright risk)
+- Cover image from Pexels or Unsplash stock API (keys stored as Supabase secrets, never in browser/git).
+- Falls back gracefully if keys are missing or generation fails.
+- Uploaded to Supabase `portfolio` storage bucket as WebP.
+- Alt text generated automatically.
+- Warning shown if image quality check fails; post kept as draft.
+
+### Quality gates (all must pass for auto-publish)
+- ≥800 words, SEO score ≥12/15, every claim has a source, ≥2 sources from different domains, source URLs return HTTP 200, no placeholders, no duplicate title/slug, cover image present with alt text, language matches topic, no banned topics, health/injury safety rules.
+- If any check fails: saved as draft, marked "needs review", reasons listed.
+
+### Admin UI (matches existing dark green + gold design)
+- New "Auto Blog" tab in the Blog section with: ON/OFF switch, mode selector, schedule settings, topic queue manager, "Run now", run log table.
+- Post cards show "AI-generated, sources included" badge in admin.
+- Public site adds disclosure: "This article was researched with AI assistance and reviewed by Punit." ("reviewed by Punit" appears only after you approve).
+- Bell notification after each run (new draft ready). Optional email via existing Resend setup.
+
+### Safety and cost control
+- Rate limiting, daily cap on AI calls, retries with backoff, clear error messages in log.
+- Only logged-in admin or secret scheduler header can trigger runs.
+- RLS on all new tables (admin only).
+- API keys (`GEMINI_API_KEY`, `PEXELS_API_KEY`, `UNSPLASH_ACCESS_KEY`, `AUTO_BLOG_SECRET`) live only in Supabase Edge Function env, never in browser code or git.
+
+### Deploy checklist
+1. Deploy `auto-blog-agent` Edge Function: `npx supabase functions deploy auto-blog-agent --project-ref jfkwbegzgjojypflcefx`
+2. Set secrets: `npx supabase secrets set GEMINI_API_KEY=<key> PEXELS_API_KEY=<key> UNSPLASH_ACCESS_KEY=<key> AUTO_BLOG_SECRET=<random-secret> --project-ref jfkwbegzgjojypflcefx`
+3. Run schema.sql migration block (new tables + blog_posts extensions) in Supabase SQL Editor.
+4. (Optional) Set up pg_cron using the commented SQL block at the bottom of schema.sql.
+5. Open `/admin.html`, sign in, go to Blog → Auto Blog tab, enable and configure.

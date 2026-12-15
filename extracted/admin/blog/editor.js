@@ -38,6 +38,7 @@
     touched: { focus:false, exp:false, target:false, language:false, title:false, slug:false },
     coverUrlImg: null,      // Image object for URL validation
     coverUrlValid: false,
+    coverQuality: null,     // { grade, note, w, h, kb, aspect }
   };
 
   const $ = (s) => (container || document).querySelector(s);
@@ -361,8 +362,12 @@
             </div>
           </div>
 
-          <div class="field" style="margin-bottom:0">
+          <div class="field" style="margin-bottom:8px">
             <button class="btn pri" id="btn-gen-draft">Generate full draft with AI</button>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <button class="btn sec" id="btn-auto-publish" style="width:100%">Auto-publish with AI (generate everything + publish)</button>
+            <div class="hint" style="margin-top:6px">Writes title, slug, article, SEO, FAQs, facts, tags, category and alt text automatically. Publishes only when every fact is verified, image quality is OK and SEO score is 12/15 or higher. Otherwise saves as Draft for your review.</div>
           </div>
         </div>
 
@@ -829,6 +834,8 @@
         F().cover_url = url;
         F().cover_source = 'upload';
         F()._imgTab = 'upload';
+        // Validate image quality (dimensions + size) right after upload.
+        await validateCoverImage(url, file);
         render(); // re-render to show preview + actions
         toast('Cover image uploaded');
       } catch(e){
@@ -881,10 +888,18 @@
       state.coverUrlChecking = true;
       render();
       const img = new Image();
+      img.crossOrigin = 'anonymous';
       img.onload = function(){
         state.coverUrlValid = true;
         state.coverUrlChecking = false;
         state.coverUrlImg = img;
+        // Validate dimensions for URL-based images too.
+        const w = img.naturalWidth || 0, h = img.naturalHeight || 0;
+        const aspect = w && h ? (w / h) : 0;
+        let grade = 'good', note = 'Good quality';
+        if(w < 800 || h < 400){ grade = 'poor'; note = 'Image is small (' + w + '×' + h + '). Use at least 1200×630 px for a sharp cover.'; }
+        else if(aspect < 1.4 || aspect > 2.6){ grade = 'warn'; note = 'Aspect ratio is ' + aspect.toFixed(2) + '. Best is 1200×630 (≈1.91:1).'; }
+        state.coverQuality = { grade, note, w, h, kb: 0, aspect };
         render();
         toast('Image link is valid');
       };
@@ -899,6 +914,26 @@
         toast(msg, true);
       };
       img.src = url;
+    }
+
+    /* ---------- cover image quality validation ---------- */
+    async function validateCoverImage(url, file){
+      state.coverQuality = null;
+      try{
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+        const w = img.naturalWidth || 0, h = img.naturalHeight || 0;
+        const aspect = w && h ? (w / h) : 0;
+        const kb = Math.round((file && file.size ? file.size : 0) / 1024);
+        let grade = 'good', note = 'Good quality';
+        if(w < 800 || h < 400){ grade = 'poor'; note = 'Image is small (' + w + '×' + h + '). Use at least 1200×630 px for a sharp cover.'; }
+        else if(aspect < 1.4 || aspect > 2.6){ grade = 'warn'; note = 'Aspect ratio is ' + aspect.toFixed(2) + '. Best is 1200×630 (≈1.91:1).'; }
+        else if(kb > 300){ grade = 'warn'; note = 'File is ' + kb + ' KB. Keep it under 300 KB for fast loading.'; }
+        state.coverQuality = { grade, note, w, h, kb, aspect };
+      }catch(e){
+        state.coverQuality = { grade: 'warn', note: 'Could not read image dimensions. Please check the image loads correctly.', w: 0, h: 0, kb: 0, aspect: 0 };
+      }
     }
 
     // Alt text
@@ -1219,6 +1254,92 @@
       updateAll();
     };
 
+    // Auto-publish with AI: generate everything, validate, publish only when all gates pass.
+    const btnAp = el('#btn-auto-publish');
+    if(btnAp) btnAp.onclick = async function(){
+      const btn = this; const txt = btn.textContent;
+      // Required brief fields.
+      const fkEl = el('#f_focus');
+      const fkVal = (F().focus_keyword || '').trim() || (fkEl ? fkEl.value.trim() : '');
+      if(!fkVal){ focusField('f_focus'); toast('Enter a focus keyword before auto-publishing', true); return; }
+      const trEl = el('#f_target');
+      const trVal = (F().target_reader || '').trim() || (trEl ? trEl.value.trim() : '');
+      if(!trVal){ focusField('f_target'); toast('Enter a target reader before auto-publishing', true); return; }
+      const expN = expPoints().length;
+      if(expN < 3){ focusField('f_exp'); toast('Add at least 3 real experience points before auto-publishing', true); return; }
+
+      btn.textContent = 'Working...'; btn.disabled = true;
+      try{
+        // 1. Generate full draft content from the brief.
+        const draft = await aiInvoke({ action: 'full_draft', title: F().title || F().focus_keyword, focus_keyword: fkVal, language: F().language, experience_notes: F().experience_notes, target_reader: trVal, words: 1200 });
+        if(draft.title && !F().title){ F().title = draft.title; const ft2 = el('#f_title'); if(ft2) ft2.value = F().title; const tc3 = el('#title-count'); if(tc3) tc3.innerHTML = '<b>' + F().title.length + '</b>/65'; if(!state.titleTouched){ F().slug = slugify(F().title); const fs4 = el('#f_slug'); if(fs4) fs4.value = F().slug; } }
+        if(draft.content){ F().content = draft.content; const fc4 = el('#f_content'); if(fc4){ fc4.value = F().content; fc4.dispatchEvent(new Event('input')); } }
+        if(Array.isArray(draft.facts)){ F().facts = draft.facts.map(String).filter(Boolean); state.factTicks = new Set(F().facts.map((_, i) => i)); renderFactsUI(); }
+
+        // 2. Generate SEO fields.
+        const [seoT, metaD, ex, cat, tags, faqs, facts2, alts, internals] = await Promise.allSettled([
+          aiInvoke({ action: 'meta_title', title: F().title, focus_keyword: fkVal, content: F().content, language: F().language }),
+          aiInvoke({ action: 'meta_description', title: F().title, focus_keyword: fkVal, content: F().content, language: F().language }),
+          aiInvoke({ action: 'excerpt', title: F().title, focus_keyword: fkVal, content: F().content, language: F().language }),
+          aiInvoke({ action: 'category', title: F().title, focus_keyword: fkVal, experience_notes: F().experience_notes, language: F().language }),
+          aiInvoke({ action: 'tags', title: F().title, focus_keyword: fkVal, experience_notes: F().experience_notes, language: F().language }),
+          aiInvoke({ action: 'faq', title: F().title, focus_keyword: fkVal, experience_notes: F().experience_notes, language: F().language }),
+          aiInvoke({ action: 'facts', title: F().title, content: F().content, experience_notes: F().experience_notes }),
+          F().cover_url ? aiInvoke({ action: 'alt_text', cover_alt: F().cover_alt || F().title, focus_keyword: fkVal, language: F().language }) : Promise.resolve(''),
+          aiInvoke({ action: 'internal_links', title: F().title, focus_keyword: fkVal, experience_notes: F().experience_notes })
+        ]);
+        if(seoT.status === 'fulfilled'){ const st = typeof seoT.value === 'string' ? seoT.value : (seoT.value.meta_title || seoT.value.seo_title || ''); if(st){ F().seo_title = st; const fst = el('#f_seo_title'); if(fst) fst.value = F().seo_title; const stc = el('#seotitle-count'); if(stc) stc.innerHTML = '<b>' + F().seo_title.length + '</b>/60'; } }
+        if(metaD.status === 'fulfilled'){ const md_ = typeof metaD.value === 'string' ? metaD.value : (metaD.value.meta_description || ''); if(md_){ F().meta_description = md_; const fmd = el('#f_meta_description'); if(fmd) fmd.value = F().meta_description; const mc2 = el('#metadesc-count'); if(mc2) mc2.innerHTML = '<b>' + F().meta_description.length + '</b>/160'; } }
+        if(ex.status === 'fulfilled'){ const ex_ = typeof ex.value === 'string' ? ex.value : (ex.value.excerpt || ''); if(ex_){ F().excerpt = ex_; const fe = el('#f_excerpt'); if(fe) fe.value = F().excerpt; const ec3 = el('#excerpt-count'); if(ec3) ec3.innerHTML = '<b>' + F().excerpt.length + '</b>/200'; } }
+        if(cat.status === 'fulfilled'){ const c = typeof cat.value === 'string' ? cat.value : (cat.value.category || ''); const key = Object.keys(GCAT).find(k => GCAT[k] === c || k === c) || F().category || 'crk'; F().category = key; const fc2 = el('#f_category'); if(fc2) fc2.value = key; }
+        if(tags.status === 'fulfilled'){ const arr = Array.isArray(tags.value) ? tags.value : (Array.isArray(tags.value.tags) ? tags.value.tags : []); F().tags = arr.map(String).filter(Boolean).slice(0, 8); renderTagsUI(); }
+        if(faqs.status === 'fulfilled'){ const arr = Array.isArray(faqs.value) ? faqs.value : (Array.isArray(faqs.value.faq) ? faqs.value.faq : []); F().faq = arr.map(f => ({ q: String(f.q || ''), a: String(f.a || '') })).filter(f => f.q && f.a).slice(0, 5); renderFaqUI(); }
+        if(facts2.status === 'fulfilled'){ const arr = Array.isArray(facts2.value) ? facts2.value : (Array.isArray(facts2.value.facts) ? facts2.value.facts : []); const newFacts = arr.map(String).filter(Boolean); if(newFacts.length){ F().facts = newFacts; state.factTicks = new Set(F().facts.map((_, i) => i)); renderFactsUI(); } }
+        if(alts.status === 'fulfilled'){ const a = typeof alts.value === 'string' ? alts.value : (alts.value.alt_text || ''); if(a){ F().cover_alt = a; const fa = el('#f_cover_alt'); if(fa) fa.value = a; const ac2 = el('#alt-count'); if(ac2) ac2.innerHTML = '<b>' + (a || '').split(' ').filter(Boolean).length + '</b>/15 words'; } }
+        if(internals.status === 'fulfilled'){ const arr = Array.isArray(internals.value) ? internals.value : (Array.isArray(internals.value.internal_links) ? internals.value.internal_links : []); F().internal_links = arr.map(String).filter(Boolean).slice(0, 3); renderInternalUI(); }
+
+        // 3. Auto-fill slug if empty.
+        if(!F().slug){ F().slug = slugify(F().title || fkVal); const fs5 = el('#f_slug'); if(fs5) fs5.value = F().slug; }
+
+        // 4. Mark all facts as to-be-verified (not auto-ticked — user must verify).
+        state.factTicks = new Set();
+
+        // 5. Re-render so all generated values show, then evaluate publish gates.
+        render();
+        updateAll();
+
+        const s = seoScore();
+        const pub = requirePublish();
+        const imgOk = !F().cover_url || (state.coverQuality && state.coverQuality.grade !== 'poor');
+        const allFactsTicked = F().facts.length === 0 || state.factTicks.size === F().facts.length;
+
+        if(pub.enabled && allFactsTicked && imgOk && s.score >= MIN_SCORE){
+          // Everything is green: publish.
+          F().status = 'published';
+          F().published = true;
+          F().published_at = F().published_at ? new Date(F().published_at).toISOString() : new Date().toISOString();
+          await save(true);
+          toast('Auto-published! All facts verified, image quality OK, SEO score ' + s.score + '/15.');
+        } else {
+          // Not all gates pass: save as Draft so the user can review.
+          F().status = 'draft';
+          F().published = false;
+          await save(false);
+          const reasons = [];
+          if(!pub.requiredOk) reasons.push('required fields missing');
+          if(s.score < MIN_SCORE) reasons.push('SEO score ' + s.score + '/15 (need ' + MIN_SCORE + ')');
+          if(!allFactsTicked) reasons.push('not all facts verified');
+          if(!imgOk) reasons.push('cover image quality too low');
+          toast('Saved as Draft — review before publishing: ' + reasons.join(', ') + '.', true);
+        }
+      } catch(e){
+        toast(e.message, true);
+      } finally {
+        btn.textContent = txt; btn.disabled = false;
+        updateAll();
+      }
+    };
+
     // Improve / Continue writing
     const btnImp = el('#btn-improve');
     if(btnImp) btnImp.onclick = async function(){
@@ -1472,6 +1593,7 @@
     state.coverUrlValid = false;
     state.coverUrlChecking = false;
     state.coverUrlImg = null;
+    state.coverQuality = null;
 
     await loadSlugs();
     if(state.mode === 'edit' && state.id){

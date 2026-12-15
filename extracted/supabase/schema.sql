@@ -143,6 +143,54 @@ alter table blog_posts add column if not exists faqs jsonb default '[]';
 alter table blog_posts add column if not exists manual_ticks jsonb default '{}';
 alter table blog_posts add column if not exists seo_score int default 0;
 
+-- Auto Blog Agent settings (automation mode, schedule, global switch)
+create table if not exists auto_blog_settings (
+  id int primary key default 1 check (id = 1),
+  enabled boolean default false,
+  mode text default 'draft' check (mode in ('draft','auto_publish')),
+  posts_per_week int default 2 check (posts_per_week >= 1 and posts_per_week <= 7),
+  schedule_days text default 'Mon,Wed,Fri', -- comma separated weekday names
+  schedule_time text default '09:00', -- HH:MM in Asia/Kolkata
+  timezone text default 'Asia/Kolkata',
+  max_posts_per_day int default 1 check (max_posts_per_day >= 1 and max_posts_per_day <= 1),
+  ai_daily_cap int default 10 check (ai_daily_cap >= 1 and ai_daily_cap <= 50),
+  updated_at timestamptz default now()
+);
+
+-- Topic queue for the Auto Blog Agent
+create table if not exists topic_queue (
+  id uuid default gen_random_uuid() primary key,
+  topic text not null,
+  focus_keyword text not null,
+  language text default 'English' check (language in ('English','Hindi','Hinglish')),
+  status text default 'queued' check (status in ('queued','used','skipped')),
+  source text default 'manual', -- 'manual' or 'ai_suggested'
+  created_at timestamptz default now(),
+  used_at timestamptz,
+  used_for_post_id uuid,
+  reason text
+);
+
+-- Auto Blog run log
+create table if not exists auto_blog_run_log (
+  id uuid default gen_random_uuid() primary key,
+  run_at timestamptz default now(),
+  topic text,
+  focus_keyword text,
+  result text check (result in ('success','draft_saved','failed','skipped')),
+  status text,
+  errors text,
+  post_id uuid,
+  post_slug text,
+  ai_calls int default 0
+);
+
+-- Extend blog_posts with Auto Blog fields
+alter table blog_posts add column if not exists sources jsonb default '[]';
+alter table blog_posts add column if not exists is_ai_generated boolean default false;
+alter table blog_posts add column if not exists sources_verified boolean default false;
+alter table blog_posts add column if not exists auto_run_id uuid;
+
 -- Messages (Contact form submissions)
 create table if not exists messages (
   id uuid default gen_random_uuid() primary key,
@@ -193,6 +241,59 @@ create policy "Admin all blog_posts" on blog_posts for all using (auth.uid() is 
 
 create policy "Admin all messages" on messages for all using (auth.uid() is not null);
 
+-- Auto Blog Agent tables: admin only
+alter table auto_blog_settings enable row level security;
+alter table topic_queue enable row level security;
+alter table auto_blog_run_log enable row level security;
+
+create policy "Admin all auto_blog_settings" on auto_blog_settings for all using (auth.uid() is not null);
+create policy "Admin all topic_queue" on topic_queue for all using (auth.uid() is not null);
+create policy "Admin all auto_blog_run_log" on auto_blog_run_log for all using (auth.uid() is not null);
+
+-- Seed default auto_blog_settings (OFF by default, Mode A = draft)
+insert into auto_blog_settings (enabled, mode, posts_per_week, schedule_days, schedule_time, timezone, max_posts_per_day, ai_daily_cap)
+values (false, 'draft', 2, 'Mon,Wed,Fri', '09:00', 'Asia/Kolkata', 1, 10)
+on conflict do nothing;
+
+-- Seed default topics
+insert into topic_queue (topic, focus_keyword, language, status, source) values
+  ('Fast bowling fitness routine for pace bowlers', 'fast bowling fitness', 'English', 'queued', 'manual'),
+  ('Injury prevention basics for cricket bowlers', 'bowling injury prevention', 'English', 'queued', 'manual'),
+  ('Digital marketing with AI for small businesses', 'AI digital marketing', 'Hinglish', 'queued', 'manual'),
+  ('Organic food benefits for athletes', 'organic food athletes', 'Hindi', 'queued', 'manual'),
+  ('Best AI tools for video editing in 2026', 'AI video editing tools', 'English', 'queued', 'manual')
+on conflict do nothing;
+
+-- ============================================================
+-- SCHEDULED AUTO BLOG (run this block in Supabase SQL Editor)
+-- Enables pg_cron + pg_net to call the auto-blog-agent Edge Function
+-- ============================================================
+
+-- Enable extensions (requires Supabase project with pg_cron available)
+-- create extension if not exists pg_cron;
+-- create extension if not exists pg_net;
+
+-- Schedule: run every weekday at 09:00 Asia/Kolkata (03:30 UTC)
+-- Adjust the cron expression and the secret header value as needed.
+-- The AUTO_BLOG_SECRET must be set in Supabase Edge Function env vars.
+/*
+select cron.schedule(
+  'auto-blog-agent-daily',
+  '30 3 * * 1-5',  -- 03:30 UTC = 09:00 IST, weekdays only
+  $$
+  select net.http_post(
+    url := 'https://<YOUR_PROJECT_REF>.functions.supabase.co/auto-blog-agent',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-auto-blog-secret', '<YOUR_AUTO_BLOG_SECRET>'
+    ),
+    body := jsonb_build_object('force_run', true)
+  ) as request_id;
+  $$
+);
+*/
+
+-- ============================================================
 -- Seed a default profile row
 insert into profiles (name, role, from_location, company, program, institution, interests, email)
 values (

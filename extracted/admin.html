@@ -160,7 +160,7 @@ aside.sb{position:static;height:auto}
     <div class="tb"><input class="in" id="q" type="search" placeholder="Search in this section"><div class="tl"><span id="who"></span><s></s><button id="out">Sign out</button></div></div>
     <div class="strip"><h2 class="bb" id="ptitle"></h2><button class="btn pri" id="add"></button></div>
     <main><p class="sub" id="psub"></p><div id="dash" class="grid" hidden></div><div class="list" id="list"></div><div id="editor" hidden></div>
-<div id="editor-error" style="color:var(--red);padding:14px 28px;background:var(--pn);border:1px solid var(--ln);border-radius:8px;margin:0 28px 20px;hidden"></div></main>
+<div id="editor-error" style="color:var(--red);padding:14px 28px;background:var(--pn);border:1px solid var(--ln);border-radius:8px;margin:0 28px 20px;" hidden></div></main>
   </div>
 </div>
 
@@ -180,6 +180,7 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 window.sb = sb;
 const $ = id => document.getElementById(id);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 window.esc = esc;
 window.slugify = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80);
@@ -198,7 +199,8 @@ const ICON = {
   services:ico('<path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>'),
   testimonials:ico('<path d="M4 5h16v11H9l-5 4z"/>'),
   blog_posts:ico('<path d="M4 4h12v16H4zM16 8h4v10a2 2 0 01-2 2h-2M8 8h4M8 12h4M8 16h4"/>'),
-  messages:ico('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>')
+  messages:ico('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+  auto_blog:ico('<path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>')
 };
 const GROUP = {crk:'Cricket',ai:'AI tools',dev:'Development',mk:'Marketing and video',bz:'Business'};
 const GCOL = {crk:'#ef5a50',ai:'#dbb96b',dev:'#8fd0ff',mk:'#5fd39a',bz:'#dfe6f2'};
@@ -240,9 +242,10 @@ const T = {
     ['read_minutes','Reading time','number','Auto-calculated from word count (words ÷ 200).'],
     ['canonical_url','Canonical URL','text','This post\'s own link. Leave empty to use the blog post link.']
   ]},
-  messages:{label:'Messages',one:'message',desc:'Messages sent through your contact form.',title:'name',sub:'message',badge:'email',order:'created_at',newest:true,readonly:true,view:true,f:[]}
+  messages:{label:'Messages',one:'message',desc:'Messages sent through your contact form.',title:'name',sub:'message',badge:'email',order:'created_at',newest:true,readonly:true,view:true,f:[]},
+  auto_blog:{label:'Auto Blog',one:'automation',desc:'Auto Blog Agent settings, topic queue, schedule and run log.',title:'topic',sub:'status',order:'created_at',newest:true,custom:true}
 };
-const NAVK = ['dashboard', ...Object.keys(T)];
+const NAVK = ['dashboard', ...Object.keys(T), 'auto_blog'];
 let cur = 'dashboard', editing = null, rows = [], busy = false, pending = null;
 const cnt = {};
 
@@ -279,6 +282,7 @@ async function go(k){
   $('psub').textContent = isD ? 'A quick look at what is live on your portfolio.' : c.desc;
   $('add').hidden = isD || !!(c.readonly || c.single); if(!isD) $('add').textContent = 'Add ' + c.one;
   if(isD){ dash(); return; }
+  if(k === 'auto_blog'){ renderAutoBlog(); return; }
   $('list').innerHTML = '<div class="empty">Loading...</div>';
   const { data, error } = await sb.from(k).select('*').order(c.order, { ascending: !c.newest });
   if(error){ $('list').innerHTML = `<div class="empty"><b>Could not load ${c.label.toLowerCase()}</b>${esc(error.message)}</div>`; return; }
@@ -497,6 +501,317 @@ $('dyes').onclick = async () => {
   if(error){ toast('Could not delete: ' + error.message, true); return; }
   toast('Deleted'); go(cur);
 };
+/* ==================== AUTO BLOG AGENT UI ==================== */
+const AB_CSS = `
+#ab-container{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:0;margin-bottom:22px;overflow:hidden}
+#ab-header{padding:18px 24px;border-bottom:1px solid var(--ln);background:var(--pn2)}
+#ab-header h3{margin:0 0 8px;font-size:26px}
+#ab-header p{margin:0;color:var(--mu);font-size:13px}
+#ab-switch{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--ln);background:var(--pn)}
+#ab-switch .sw-label{font-weight:500}
+#ab-switch .toggle{position:relative;width:44px;height:24px;background:var(--bg);border:1px solid var(--ln);border-radius:99px;cursor:pointer}
+#ab-switch .toggle.on{background:var(--red)}
+#ab-switch .toggle knob{position:absolute;top:2px;left:2px;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .2s}
+#ab-switch .toggle.on knob{transform:translateX(20px)}
+#ab-mode{padding:14px 24px;border-bottom:1px solid var(--ln);background:var(--pn2)}
+#ab-mode .row{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+#ab-schedule{padding:18px 24px;border-bottom:1px solid var(--ln);background:var(--pn)}
+#ab-schedule h4{margin:0 0 12px;font-size:20px}
+#ab-schedule .field{margin-bottom:12px}
+#ab-schedule label{display:block;font-size:12px;color:var(--mu);margin-bottom:4px}
+#ab-topics{padding:18px 24px;border-bottom:1px solid var(--ln);background:var(--pn2)}
+#ab-topics h4{margin:0 0 12px;font-size:20px}
+#ab-topic-list{display:flex;flex-direction:column;gap:8px}
+.topic-row{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg);border:1px solid var(--ln);border-radius:6px}
+.topic-row .t-topic{flex:1;font-size:13px}
+.topic-row .t-kw{font-size:12px;color:var(--gold)}
+.topic-row .t-status{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--ln);color:var(--mu)}
+.topic-row .t-status.queued{background:#1b3d2b;color:#5fd39a}
+.topic-row .t-status.used{background:#2e6a49;color:#dbb96b}
+.topic-row .t-status.skipped{background:#5a2220;color:#ef5a50}
+.topic-actions{display:flex;gap:6px;flex:none}
+#ab-runlog{padding:18px 24px;background:var(--pn)}
+#ab-runlog h4{margin:0 0 12px;font-size:20px}
+#ab-runlog table{width:100%;border-collapse:collapse;font-size:12px}
+#ab-runlog th{text-align:left;color:var(--mu);padding:6px 8px;border-bottom:1px solid var(--ln)}
+#ab-runlog td{padding:8px;border-bottom:1px solid var(--ln);color:var(--tx)}
+#ab-runlog tr:hover{background:var(--pn2)}
+#ab-runlog .res-badge{padding:2px 8px;border-radius:99px;font-size:10px;font-weight:600}
+#ab-runlog .res-badge.success{background:#1b3d2b;color:#5fd39a}
+#ab-runlog .res-badge.draft_saved{background:#2e6a49;color:#dbb96b}
+#ab-runlog .res-badge.failed{background:#5a2220;color:#ef5a50}
+#ab-runlog .res-badge.skipped{background:#4a4020;color:#dbb96b}
+#ab-actions{padding:18px 24px;background:var(--pn2);display:flex;gap:10px}
+#ab-ai-suggest{padding:18px 24px;background:var(--pn);border-top:1px solid var(--ln)}
+#ab-empty{padding:46px 20px;text-align:center;color:var(--mu)}
+#ab-empty b{display:block;color:var(--tx);margin-bottom:4px}
+.ab-toast{position:fixed;bottom:80px;left:50%;transform:translate(-50%,20px);background:var(--pn2);border:1px solid var(--ln);padding:11px 18px;border-radius:6px;opacity:0;transition:.25s;z-index:60;pointer-events:none}
+.ab-toast.show{opacity:1;transform:translate(-50%,0)}
+`;
+
+const abStyle = document.createElement('style');
+abStyle.textContent = AB_CSS;
+document.head.appendChild(abStyle);
+
+let abSettings = null;
+let abTopics = [];
+let abLogs = [];
+
+async function loadAutoBlogData(){
+  const [s, t, l] = await Promise.all([
+    sb.from('auto_blog_settings').select('*').eq('id', 1).single(),
+    sb.from('topic_queue').select('*').order('created_at', { ascending: true }),
+    sb.from('auto_blog_run_log').select('*').order('run_at', { ascending: false }).limit(50),
+  ]);
+  abSettings = s.data;
+  abTopics = t.data || [];
+  abLogs = l.data || [];
+}
+
+function renderAutoBlog(){
+  $('list').innerHTML = '';
+  const listEl = $('list');
+  listEl.hidden = false;
+  const enabled = abSettings?.enabled || false;
+  const mode = abSettings?.mode || 'draft';
+  const html = `
+<div id="ab-container">
+  <div id="ab-header">
+    <h3>Auto Blog Agent</h3>
+    <p>Automated blog publishing with research-backed content. Mode A (draft) is the safe default.</p>
+  </div>
+
+  <div id="ab-switch">
+    <div class="sw-label">Auto Blog: <span style="color:${enabled?'#5fd39a':'var(--mu)'}">${enabled ? 'ON' : 'OFF'}</span></div>
+    <div class="toggle ${enabled?'on':''}" id="ab-toggle" role="switch" aria-checked="${enabled}"><div class="knob"></div></div>
+  </div>
+
+  <div id="ab-mode">
+    <div class="row"><strong>Automation mode:</strong></div>
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="ab_mode" value="draft" ${mode==='draft'?'checked':''}> <b>Draft for approval</b> (default) — agent creates drafts; you approve to publish</label>
+    </div>
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="ab_mode" value="auto_publish" ${mode==='auto_publish'?'checked':''}> <b>Auto-publish</b> — publishes only if all quality gates pass; otherwise saves as draft with reasons</label>
+    </div>
+    <div style="font-size:12px;color:var(--mu);margin-top:6px">Auto-publish is OFF by default. Health/injury topics are always forced to draft.</div>
+  </div>
+
+  <div id="ab-schedule">
+    <h4>Schedule</h4>
+    <div class="field">
+      <label>Posts per week (1-7)</label>
+      <input class="in" type="number" id="ab_posts_per_week" value="${abSettings?.posts_per_week || 2}" min="1" max="7">
+    </div>
+    <div class="field">
+      <label>Days (comma separated, e.g. Mon,Wed,Fri)</label>
+      <input class="in" id="ab_schedule_days" value="${abSettings?.schedule_days || 'Mon,Wed,Fri'}">
+    </div>
+    <div class="field">
+      <label>Time (HH:MM, Asia/Kolkata)</label>
+      <input class="in" id="ab_schedule_time" value="${abSettings?.schedule_time || '09:00'}">
+    </div>
+    <div class="field">
+      <label>AI daily cap (max API calls per day)</label>
+      <input class="in" type="number" id="ab_ai_daily_cap" value="${abSettings?.ai_daily_cap || 10}" min="1" max="50">
+    </div>
+  </div>
+
+  <div id="ab-topics">
+    <h4>Topic Queue</h4>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <input class="in" id="ab_new_topic" placeholder="Topic (e.g. Fast bowling fitness routine)">
+      <input class="in" id="ab_new_kw" placeholder="Focus keyword">
+      <select class="in" id="ab_new_lang"><option>English</option><option>Hindi</option><option>Hinglish</option></select>
+      <button class="btn pri" id="ab_add_topic">Add topic</button>
+    </div>
+    <div id="ab-topic-list">
+      ${renderTopicRows()}
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn sec" id="ab_ai_suggest">Suggest 10 topics with AI</button>
+      <span id="ab_suggest_hint" style="margin-left:8px;font-size:12px;color:var(--mu)"></span>
+    </div>
+  </div>
+
+  <div id="ab-actions">
+    <button class="btn pri" id="ab_run_now">Run now</button>
+    <span id="ab_run_status" style="margin-left:auto;font-size:12px;color:var(--mu)"></span>
+  </div>
+
+  <div id="ab-runlog">
+    <h4>Run Log (last 50)</h4>
+    ${abLogs.length ? `<table>
+      <thead><tr><th>Time</th><th>Topic</th><th>Result</th><th>Status</th><th>Errors</th><th>Post</th></tr></thead>
+      <tbody>${abLogs.map(log => `
+        <tr>
+          <td>${fmtDate(log.run_at)}</td>
+          <td>${esc(log.topic||'')}</td>
+          <td><span class="res-badge ${log.result}">${log.result}</span></td>
+          <td>${esc(log.status||'')}</td>
+          <td>${esc(log.errors||'')}</td>
+          <td>${log.post_slug ? `<a href="/blog/${esc(log.post_slug)}" target="_blank" rel="noopener" style="color:var(--gold)">${esc(log.post_slug)}</a>` : '-'}</td>
+        </tr>
+      `).join('')}</tbody>
+    </table>` : '<div class="empty">No runs yet. Click "Run now" to test.</div>'}
+  </div>
+
+  <div id="ab-ai-suggest">
+    <p style="margin:0;font-size:12px;color:var(--mu)">Tip: Add topics you want the agent to write about. The agent picks the next queued topic, researches with real sources, writes the post, and saves it as draft (or auto-publishes if Mode B is on and all gates pass).</p>
+  </div>
+</div>
+`;
+  listEl.innerHTML = html;
+  wireAutoBlogEvents();
+}
+
+function renderTopicRows(){
+  if(!abTopics.length) return '<div class="empty">No topics yet. Add your first topic above.</div>';
+  return abTopics.map(t => `
+    <div class="topic-row">
+      <div class="t-topic">${esc(t.topic)}</div>
+      <div class="t-kw">${esc(t.focus_keyword)}</div>
+      <div class="t-status ${t.status}">${t.status}</div>
+      <div class="topic-actions">
+        ${t.status === 'queued' ? `<button class="ic" data-aid="del-${t.id}" title="Delete">${BIN}</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function wireAutoBlogEvents(){
+  // Toggle ON/OFF
+  const tg = $('#ab-toggle');
+  if(tg){
+    tg.onclick = async () => {
+      const newEnabled = !abSettings.enabled;
+      await saveSetting('enabled', newEnabled);
+      tg.classList.toggle('on', newEnabled);
+      tg.setAttribute('aria-checked', newEnabled);
+      tg.querySelector('.sw-label span').textContent = newEnabled ? 'ON' : 'OFF';
+      tg.querySelector('.sw-label span').style.color = newEnabled ? '#5fd39a' : 'var(--mu)';
+      toast(`Auto Blog ${newEnabled ? 'enabled' : 'disabled'}`);
+    };
+  }
+
+  // Mode radios
+  $$('#ab-mode input[name="ab_mode"]').forEach(r => {
+    r.onchange = async () => {
+      await saveSetting('mode', r.value);
+      toast(`Mode set to ${r.value === 'draft' ? 'Draft for approval' : 'Auto-publish'}`);
+    };
+  });
+
+  // Schedule fields
+  const fields = [
+    ['ab_posts_per_week','posts_per_week'],
+    ['ab_schedule_days','schedule_days'],
+    ['ab_schedule_time','schedule_time'],
+    ['ab_ai_daily_cap','ai_daily_cap'],
+  ];
+  fields.forEach(([domId, col])=>{
+    const el = $('#'+domId);
+    if(el) el.onchange = async () => {
+      let val = el.value;
+      if(col === 'posts_per_week' || col === 'ai_daily_cap') val = parseInt(val) || 0;
+      await saveSetting(col, val);
+    };
+  });
+
+  // Add topic
+  const btnAdd = $('#ab_add_topic');
+  if(btnAdd) btnAdd.onclick = async () => {
+    const topic = $('#ab_new_topic').value.trim();
+    const kw = $('#ab_new_kw').value.trim();
+    const lang = $('#ab_new_lang').value;
+    if(!topic || !kw){ toast('Enter both topic and focus keyword', true); return; }
+    const { error } = await sb.from('topic_queue').insert({ topic, focus_keyword: kw, language: lang, status: 'queued', source: 'manual' });
+    if(error){ toast('Add failed: '+error.message, true); return; }
+    $('#ab_new_topic').value=''; $('#ab_new_kw').value='';
+    await loadAutoBlogData();
+    renderAutoBlog();
+    toast('Topic added');
+  };
+
+  // Delete topic
+  $$('[data-aid^="del-"]').forEach(b => {
+    b.onclick = async () => {
+      const id = b.dataset.aid.replace('del-','');
+      await sb.from('topic_queue').delete().eq('id', id);
+      await loadAutoBlogData();
+      renderAutoBlog();
+      toast('Topic deleted');
+    };
+  });
+
+  // AI suggest topics
+  const btnSuggest = $('#ab_ai_suggest');
+  if(btnSuggest) btnSuggest.onclick = async () => {
+    const btn = btnSuggest; const txt = btn.textContent;
+    btn.textContent = 'Suggesting...'; btn.disabled = true;
+    try{
+      const r = await aiInvoke({ action: 'title', title: '', focus_keyword: '', language: 'English' });
+      // Use full_draft-style prompt via a custom suggest call
+      const suggestText = JSON.stringify(await suggestTopicsAI());
+      let topics = [];
+      try { topics = JSON.parse(suggestText); } catch {
+        const m = suggestText.match(/\[[\s\S]*\]/);
+        topics = m ? JSON.parse(m[0]) : [];
+      }
+      for(const tp of topics){
+        await sb.from('topic_queue').insert({ topic: tp.topic, focus_keyword: tp.focus_keyword, language: tp.language || 'English', status: 'queued', source: 'ai_suggested' });
+      }
+      await loadAutoBlogData();
+      renderAutoBlog();
+      toast(`${topics.length} topics suggested`);
+    } catch(e){ toast(e.message, true); }
+    finally { btn.textContent = txt; btn.disabled = false; }
+  };
+
+  // Run now
+  const btnRun = $('#ab_run_now');
+  if(btnRun) btnRun.onclick = async () => {
+    const btn = btnRun; const txt = btn.textContent;
+    const statusEl = $('#ab_run_status');
+    btn.textContent = 'Running...'; btn.disabled = true;
+    statusEl.textContent = 'Working...';
+    try{
+      const r = await sb.functions.invoke('auto-blog-agent', { body: { force_run: true } });
+      if(r.error){ throw new Error(r.error); }
+      statusEl.textContent = r.message || 'Done';
+      toast(r.message || 'Auto blog run complete', !r.quality_passed);
+      await loadAutoBlogData();
+      renderAutoBlog();
+    } catch(e){
+      statusEl.textContent = 'Error';
+      toast(e.message, true);
+    }
+    finally { btn.textContent = txt; btn.disabled = false; }
+  };
+}
+
+async function saveSetting(col, val){
+  if(!abSettings) return;
+  const { error } = await sb.from('auto_blog_settings').update({ [col]: val, updated_at: new Date().toISOString() }).eq('id', 1);
+  if(error) toast('Setting save failed: '+error.message, true);
+  else { await loadAutoBlogData(); }
+}
+
+/* Topic suggestion via auto-blog-agent Edge Function (key stays on server only) */
+async function suggestTopicsAI(){
+  const system = `You are Punit Kundu's blog topic strategist. Punit is a fast bowler from Kaithal, Haryana, founder of Kundu Naturals (organic food), video editor and AI developer.`;
+  const user = `Suggest 10 blog topics for Punit Kundu's blog. Niches: cricket/fast bowling training, fitness, injury prevention, digital marketing with AI, organic food, AI tools.
+Existing used topics: ${abTopics.filter(t=>t.status==='used').map(t=>t.topic).join(', ')}
+Queued topics: ${abTopics.filter(t=>t.status==='queued').map(t=>t.topic).join(', ')}
+Return ONLY a JSON array of {topic, focus_keyword, language}. Avoid duplicates. Each topic should be specific and writeable.`;
+
+  const { data, error } = await sb.functions.invoke('auto-blog-agent', { body: { action: 'suggest_topics', system, user } });
+  if(error) throw new Error(error.message || 'Topic suggestion failed');
+  return data.topics || [];
+}
+
+</script>
+
 boot();
 </script>
 <script defer src="admin/blog/editor.js"></script>
