@@ -157,6 +157,14 @@ create table if not exists auto_blog_settings (
   updated_at timestamptz default now()
 );
 
+-- Additive migration: Auto Blog settings fields (re-run safely)
+alter table auto_blog_settings add column if not exists about_blog text default 'I''m Punit Kundu, a fast bowler from Haryana, founder of Kundu Naturals and an AI developer. This blog shares practical, beginner-friendly ideas on cricket and fast bowling training, digital marketing with AI, organic food and AI tools. Posts are researched with AI assistance and checked by me.';
+alter table auto_blog_settings add column if not exists default_category text default 'crk';
+alter table auto_blog_settings add column if not exists default_target_reader text default 'Beginners and students';
+alter table auto_blog_settings add column if not exists default_language text default 'English';
+alter table auto_blog_settings add column if not exists default_author text default 'Punit Kundu';
+alter table auto_blog_settings add column if not exists default_publish_time text default '09:00';
+
 -- Topic queue for the Auto Blog Agent
 create table if not exists topic_queue (
   id uuid default gen_random_uuid() primary key,
@@ -170,6 +178,14 @@ create table if not exists topic_queue (
   used_for_post_id uuid,
   reason text
 );
+
+-- Additive migration: per-topic overrides (re-run safely)
+alter table topic_queue add column if not exists category text default 'crk';
+alter table topic_queue add column if not exists target_reader text;
+alter table topic_queue add column if not exists schedule_date date;
+alter table topic_queue add column if not exists schedule_time text;
+alter table topic_queue add column if not exists image_url text;
+alter table topic_queue add column if not exists image_alt text;
 
 -- Auto Blog run log
 create table if not exists auto_blog_run_log (

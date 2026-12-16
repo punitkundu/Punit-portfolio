@@ -132,6 +132,40 @@ Single LLM provider: Google Gemini (free tier flash), behind one `chat()` helper
 
 ## Bug fixes
 
+- Admin panel crashes on load when Supabase tables are missing (schema.sql not run) or auth fails.
+  - Root cause: `extracted/admin.html` `counts()` used `Promise.all` over ALL tables (including `auto_blog`, `auto_blog_settings`, `topic_queue`, `auto_blog_run_log`) — one missing table rejected the whole promise and crashed the page. `dash()` and `boot()` also had no try/catch, so an unhandled error left the admin panel blank or showing an error.
+  - Fix (all in `extracted/admin.html`):
+    - `boot()`: wrapped `sb.auth.getSession()` in try/catch; on error shows message on login screen instead of crashing.
+    - `counts()`: each table query wrapped in individual try/catch; missing tables default to count 0 instead of rejecting.
+    - `dash()`: each of the 4 queries (`profiles`, `skills`, `awards`, `messages`) wrapped in individual try/catch; missing tables show empty state.
+    - `go()` for `auto_blog`: `renderAutoBlog()` wrapped in try/catch with user-friendly error message.
+    - `loadAutoBlogData()`: each of the 3 auto-blog table queries wrapped in individual try/catch.
+    - `show()`: added `.catch()` to `counts()` promise so dashboard still renders even if counts fail.
+    - **Critical**: `boot();` was sitting **outside** the `<script>` tag (after `</script>`), so it never executed — the app never initialized. Moved `boot();` inside the `<script>` tag.
+  - Verified: admin.html loads and shows dashboard/login even when Supabase tables don't exist yet; no unhandled promise rejections.
+
+- Auto Blog section showed duplicate nav entries and had a basic, unpolished UI.
+  - Root cause: `auto_blog` appeared twice in `NAVK` — once via `Object.keys(T)` (line 246) and once explicitly appended (line 248), creating two "Auto Blog" nav buttons. The Auto Blog UI used simple inline styles with no card structure, poor spacing, and no visual hierarchy.
+  - Fix (all in `extracted/admin.html`):
+    - Removed the duplicate `'auto_blog'` from `NAVK` — it's already included via `Object.keys(T)`, so there's now exactly one nav entry.
+    - Complete redesign of `renderAutoBlog()` with a professional dashboard layout:
+      - 6 card-based sections: Status (ON/OFF toggle + ACTIVE/INACTIVE chip), Automation Mode (radio buttons for Draft/Auto-publish), Schedule (4-field grid), Topic Queue (add/delete/AI-suggest with topic rows), Run Agent (Run now button + status), Run Log (table with result badges).
+      - New CSS classes (`AB_CSS`): `.ab-card`, `.ab-card-head`, `.ab-card-body`, `.ab-switch-row`, `.ab-radio-group`, `.ab-radio`, `.ab-grid`, `.ab-field`, `.topic-row`, `.ab-table`, `.ab-badge`, `.ab-empty`, `.ab-tip` — all using the existing dark-green + gold design system.
+      - Toggle switch with ON/OFF states, mode selection with descriptive subtitles, topic rows with status badges (queued/used/skipped), run log with color-coded result badges.
+  - Verified: single Auto Blog nav entry, professional card-based layout matching the rest of the admin panel.
+
+- Auto Blog page rebuilt per reference structure (settings cards, topic queue, run log, published posts grid).
+  - Root cause: The existing Auto Blog page lacked the reference structure: no "About this blog" settings card, no per-topic category/target reader/schedule/image overrides, no published posts grid with filters, no professional card-based layout.
+  - Fix (all in `extracted/admin.html` + additive schema migration):
+    - Replaced entire Auto Blog section with reference structure: header with ON/OFF master switch + status badge, Settings card (About this blog, Default category, Default target reader, Default language/author/publish time, Automation mode, Weekly schedule fallback, Save settings), Topic Queue card (add-topic form with category/lang, topic table with per-topic category/target reader/schedule/image/alt + status/last check/actions, Run Agent button), Run Log card (time/topic/result/post columns), Published Posts card (search, status filter, missing-fields checkbox, responsive post card grid with Edit/View buttons).
+    - Per-topic inline editing: category dropdown (saves on change), target reader input + Save, date/time pickers + Save, image Upload (file to Supabase storage, max 2 MB) / URL (link only) + Save URL, Alt text + Save, Skip/Unskip toggle, Delete with confirm, Run now per topic.
+    - Published posts grid: cover image, status badge, Auto badge for AI posts, title, category, date, Missing fields badge, Edit (opens existing Blog Agent editor) / View (opens public post) buttons. Search + status filter + "Only posts with missing fields" filter.
+    - All buttons have working handlers, spinners, disabled states during loading, success toasts, and human-readable errors.
+    - Responsive: 360px–1440px, no horizontal scroll, no absolute text positioning, no overlapping elements.
+    - Database (additive only): added `category`, `target_reader`, `schedule_date`, `schedule_time`, `image_url`, `image_alt` to `topic_queue`; added `about_blog`, `default_category`, `default_target_reader`, `default_language`, `default_author`, `default_publish_time` to `auto_blog_settings`. No existing tables/columns deleted.
+    - Reuses existing `auto-blog-agent` Edge Function for research, writing, quality gates, and publishing. Reuses existing `blog_posts` table and `window.openBlogEditor` from editor.js.
+  - Verified: admin.html loads with HTTP 200, all JS braces/backticks balanced, no duplicate nav entries.
+
 - Blog Agent AI buttons read a stale/empty focus keyword (and experience notes / target reader / category).
   - Root cause: in `extracted/admin/blog/editor.js` `wireEvents()`, the `#f_focus`, `#f_exp` and `#f_target` `oninput` handlers never wrote back to `state.form` (`F().focus_keyword` / `F().experience_notes` / `F().target_reader` stayed `''`), so every AI button read an empty value and showed "Enter a focus keyword". `#f_category` also had no change handler.
   - Fix (all in `extracted/admin/blog/editor.js`):
