@@ -184,6 +184,29 @@ Single LLM provider: Google Gemini (free tier flash), behind one `chat()` helper
   - Verified with a contract test replicating the backend's mode validation: all 14 frontend AI payloads map to an accepted mode; `mode:` field and `seo_title` alias still work (backward compat); unknown mode returns a useful error listing accepted modes + the received value.
   - Deploy: the Supabase Edge Function `ai-writer` must be (re)deployed. See deploy instructions below.
 
+- Auto Blog admin page had broken links to `blog-post.html` (file does not exist) and wrong column name in run log.
+  - Root cause: `extracted/admin.html` `renderRunLog()` and `renderPostsGrid()` linked to `blog-post.html?slug=...`, but the public blog route is `/blog/[slug]` handled by `blog.html`. Also `renderRunLog()` read `r.created_at || r.ran_at` but the `auto_blog_run_log` table column is `run_at` (neither `created_at` nor `ran_at` exist), so the run log time showed "—".
+  - Fix (all in `extracted/admin.html`):
+    - Changed both `blog-post.html?slug=...` references to `/blog/...` (run log post link + published posts grid View button).
+    - Changed `r.created_at || r.ran_at` to `r.run_at` in `renderRunLog()`.
+  - Schema fix (`extracted/supabase/schema.sql`): added `last_checked_at timestamptz` column to `topic_queue` additive migration (code already referenced it).
+  - Verified: all `blog-post.html` references removed from extracted/; JS syntax checks pass; run log now shows correct timestamps.
+
+- Admin panel showed black/blank screen on load (login never appeared) and crashed after login.
+  - Root cause: Multiple bugs in `extracted/admin.html`:
+    1. `boot()` calls `sb.auth.getSession()` which can hang on network issues — neither `login` nor `app` gets un-hidden, resulting in a black screen.
+    2. `show()` referenced `$('who')` but no element with id `who` existed in the HTML.
+    3. `renderList()` referenced `$('q')` but no element with id `q` existed — crashed after login when navigating to any list view.
+    4. `$('q').oninput = renderList` referenced the missing `#q` element.
+    5. `signIn()` had no try/catch — `sb.auth.signInWithPassword` network errors were unhandled.
+  - Fix (all in `extracted/admin.html`):
+    1. Added 5-second safety `setTimeout` after `boot()` that forces login screen to show if both `login` and `app` are still hidden.
+    2. Added `id="who"` to the welcome paragraph in the top header bar.
+    3. Changed `renderList()` to use `$('globalSearch')` value instead of missing `$('q')`.
+    4. Removed `$('q').oninput = renderList` (redundant — `globalSearch` already handles search).
+    5. Wrapped `signIn()` body in try/catch with user-friendly error display.
+  - Verified: admin.html loads login screen on port 8000; all JS references resolve; no null crashes.
+
 ## Deploy instructions (ai-writer Edge Function)
 
 The function name to deploy is `ai-writer`. Project ref: `jfkwbegzgjojypflcefx`.

@@ -5,338 +5,229 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Punit Kundu · Admin</title>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="admin/blog/common.css">
 <style>
-:root{--bg:#050f0a;--side:#081a11;--pn:#0a1c13;--pn2:#0f2a1c;--ln:#1b3d2b;--tx:#eef3ef;--mu:#8fa398;--gold:#dbb96b;--red:#ef5a50;--redd:#c9302a;--sky:#8fd0ff;--ok:#5fd39a;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:400 14px/1.5 Inter,system-ui,sans-serif}
-[hidden]{display:none!important}
-button,input,select,textarea{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.bb{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;letter-spacing:.05em;text-transform:uppercase}
-.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--ln);background:var(--pn2);padding:9px 16px;border-radius:6px;cursor:pointer;font-weight:500;transition:background .15s,border-color .15s;text-decoration:none;color:var(--tx)}
-.btn:hover{border-color:#2e6a49;background:#14301f}
-.btn.pri{background:var(--redd);border-color:var(--redd);color:#fff;font-weight:600}.btn.pri:hover{background:var(--red);border-color:var(--red)}
-.btn.lt{background:var(--tx);border-color:var(--tx);color:#06130d;font-weight:600;width:100%;justify-content:center}.btn.lt:hover{background:#fff}
-.btn.dng{background:var(--redd);border-color:var(--redd);color:#fff}
+:root{--bg:#06100c;--side:#08130e;--card:rgba(255,255,255,.035);--card-b:rgba(255,255,255,.09);--field:#050d0a;--field-b:rgba(255,255,255,.12);--text:#e9f2ec;--muted:#8fa89a;--accent:#e2b755;--accent-ink:#1b1403;--ok:#34d399;--warn:#f5a524;--bad:#f87171;--info:#7dd3c0;--r:14px;--r-sm:10px}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(1200px 600px at 70% -10%,#0f2a1f 0,transparent 60%),var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+.side{background:var(--side);border-right:1px solid var(--card-b);padding:18px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 6px 14px}
+.avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#1c6b4b,#e2b755);display:grid;place-items:center;font-weight:700;color:#fff}
+.brand b{display:block}.brand small{color:var(--muted)}
+.grp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:14px 10px 4px}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;color:#cfe0d6;text-decoration:none;cursor:pointer}
+.nav:hover{background:rgba(255,255,255,.05)}
+.nav.on{background:rgba(226,183,85,.14);color:#fff;box-shadow:inset 0 0 0 1px rgba(226,183,85,.35)}
+.nav i{width:16px;height:16px;border-radius:5px;border:1.5px solid currentColor;opacity:.7}
+.live{margin-top:auto;border:1px solid var(--card-b);border-radius:12px;padding:12px;background:var(--card)}
+.live p{color:var(--muted);margin-bottom:8px;font-size:13px}
+.user{padding:10px 6px 0;color:var(--muted);font-size:12px}
+.top{display:flex;align-items:center;gap:16px;padding:16px 28px;border-bottom:1px solid var(--card-b)}
+.burger{width:34px;height:34px;border:1px solid var(--card-b);border-radius:9px;display:grid;place-items:center;cursor:pointer}
+.top h1{font-size:19px;margin:0}.top p{color:var(--muted);font-size:12.5px;margin:0}.top .sp{flex:1}
+.search{width:260px;max-width:34vw;background:var(--field);border:1px solid var(--field-b);color:var(--text);border-radius:var(--r-sm);padding:0 12px;height:42px;font:inherit}
+.bell{width:34px;height:34px;border-radius:50%;border:1px solid var(--card-b);background:none;color:var(--text);cursor:pointer}
+.me{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700}
+.page{padding:24px 28px 60px;display:flex;flex-direction:column;gap:20px;max-width:1380px}
+.card{background:var(--card);border:1px solid var(--card-b);border-radius:var(--r);padding:22px}
+.ch{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.ch h2{font-size:20px;margin:0}.ch p{color:var(--muted);font-size:13px;margin-top:2px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+label em{font-style:normal;font-weight:400;color:var(--muted)}
+.help{color:var(--muted);font-size:12px;margin-top:6px}
+input,select,textarea{width:100%;background:var(--field);border:1px solid var(--field-b);color:var(--text);border-radius:var(--r-sm);padding:0 12px;height:42px;font:inherit;color-scheme:dark}
+textarea{height:auto;padding:12px;resize:vertical;line-height:1.5}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(226,183,85,.55);outline-offset:1px}
+input::placeholder,textarea::placeholder{color:#5d7467}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:var(--r-sm);border:1px solid var(--field-b);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;width:auto}
+.btn:hover{background:rgba(255,255,255,.06)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn.sm{height:32px;padding:0 12px;font-size:12.5px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(255,255,255,.08);color:#cfe0d6}
+.pill.ok{background:rgba(52,211,153,.16);color:var(--ok)}
+.pill.warn{background:rgba(245,165,36,.16);color:var(--warn)}
+.pill.bad{background:rgba(248,113,113,.16);color:var(--bad)}
+.pill.info{background:rgba(125,211,192,.14);color:var(--info)}
+.warn-t{color:var(--warn);font-size:12px}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sw{display:flex;align-items:center;gap:10px}
+.toggle{width:44px;height:24px;border-radius:999px;background:#2a3a32;position:relative}
+.toggle:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.tscroll{overflow-x:auto;margin-top:18px;border:1px solid var(--card-b);border-radius:12px}
+.thead,.trow{display:grid;grid-template-columns:minmax(230px,1.5fr) 120px 200px 270px 110px 120px 110px;gap:16px;min-width:1160px;padding:14px 16px;align-items:start}
+.thead{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03);border-bottom:1px solid var(--card-b);align-items:center}
+.trow{border-bottom:1px solid var(--card-b)}.trow:last-child{border-bottom:0}
+.ttl{font-weight:700;font-size:15px;line-height:1.35}
+.meta{color:var(--muted);font-size:12px;margin:4px 0}
+.inl{display:flex;gap:6px;margin-top:8px}.inl input{height:32px;font-size:12.5px}
+.sched{display:flex;flex-direction:column;gap:6px}
+.sched .when{font-size:12px;color:#cfe0d6;margin-top:2px}
+.imgcell{display:flex;flex-direction:column;gap:8px}
+.thumb{height:70px;border-radius:10px;border:1px solid var(--card-b);display:flex;align-items:flex-end;padding:8px;font-weight:700;font-size:13px;background:linear-gradient(135deg,#124a35,#0b2a20 60%,#3a2f10)}
+.thumb.none{align-items:center;justify-content:center;color:var(--muted);font-weight:500;background:rgba(255,255,255,.03);border-style:dashed}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.ib{width:30px;height:30px;border-radius:8px;border:1px solid var(--field-b);background:transparent;color:#cfe0d6;cursor:pointer}
+.ib.del:hover{color:var(--bad);border-color:var(--bad)}
+.lscroll{overflow-x:auto;border:1px solid var(--card-b);border-radius:12px}
+.lhead,.lrow{display:grid;grid-template-columns:170px minmax(260px,1.4fr) minmax(220px,1fr) minmax(220px,1fr);gap:16px;min-width:900px;padding:13px 16px;align-items:center}
+.lhead{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03);border-bottom:1px solid var(--card-b)}
+.lrow{border-bottom:1px solid var(--card-b)}.lrow:last-child{border-bottom:0}
+.lrow a{color:var(--accent);text-decoration:none;font-weight:600}
+.lrow small{display:block;color:var(--muted)}
+.filters{display:grid;grid-template-columns:1fr 200px auto;gap:12px;align-items:center;margin-bottom:18px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:0;white-space:nowrap}.chk input{width:16px;height:16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.post{border:1px solid var(--card-b);border-radius:14px;overflow:hidden;background:rgba(255,255,255,.03);display:flex;flex-direction:column}
+.cover{aspect-ratio:16/9;display:flex;align-items:flex-end;padding:14px;font-size:20px;font-weight:800;line-height:1.15;background:linear-gradient(135deg,#0f5a3f,#0a2a20 55%,#4a3a10)}
+.cover.b{background:linear-gradient(135deg,#1b4d63,#0a2230 60%,#0f5a3f)}
+.pb{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.pb h3{font-size:15px;line-height:1.35}.pb .row:last-child{margin-top:auto}
+@media (max-width:1100px){.app{grid-template-columns:1fr}.side{display:none}.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:680px){.page{padding:16px}.top{padding:12px 16px}.search{display:none}.fgrid{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.filters{grid-template-columns:1fr}}
+
+/* ===== Login ===== */
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(60% 50% at 50% 0,rgba(219,185,107,.08),transparent 70%)}
+.acard{width:100%;max-width:420px;background:var(--card);border:1px solid var(--card-b);border-radius:16px;padding:40px 32px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.35)}
+.acard .brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:8px}
+.acard .av{width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#1c6b4b,#e2b755);display:grid;place-items:center;font-weight:700;color:#fff;font-size:20px}
+.acard h1{font:400 32px 'Bebas Neue',sans-serif;letter-spacing:.02em;margin:8px 0 4px}
+.acard h1 em{font-style:normal;color:var(--bad)}
+.acard p{margin:0 0 24px;color:var(--muted);font-size:14px}
+.acard label{text-align:left;display:block;font-size:12.5px;font-weight:600;color:var(--text);margin:0 0 6px;letter-spacing:.02em}
+.in{width:100%;background:#06140c;border:1px solid var(--card-b);border-radius:10px;padding:11px 14px;margin-bottom:16px;color:var(--text);font-size:14px;transition:border-color .2s}
+.in:focus{border-color:var(--accent)}
+.err{color:var(--bad);min-height:20px;margin-top:10px;font-size:13px;text-align:left}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:var(--r-sm);border:1px solid var(--field-b);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;width:auto}
+.btn:hover{background:rgba(255,255,255,.06)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover{filter:brightness(1.07)}
 .btn:disabled{opacity:.6;cursor:wait}
-/* login */
-.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(60% 50% at 50% 0,rgba(219,185,107,.1),transparent 70%)}
-.acard{width:100%;max-width:400px;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:34px 30px;text-align:center}
-.acard h1{font-size:46px;line-height:1;margin:14px 0 4px}.acard h1 em{font-style:normal;color:var(--red)}
-.acard p{margin:0 0 26px;color:var(--mu)}
-.acard label{text-align:left}
-label{display:block;font-weight:500;font-size:13px;margin:0 0 6px}
-.in{width:100%;background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:10px 12px;margin-bottom:16px}
-.in:focus{border-color:var(--gold);outline:0}
-textarea.in{min-height:110px;resize:vertical}
-.err{color:var(--red);min-height:20px;margin-top:12px;font-size:13px}
-/* avatar with ball stitch ring */
-.av{position:relative;display:grid;place-items:center;border-radius:50%;background:var(--pn2);overflow:visible;font:400 34px 'Bebas Neue',sans-serif;color:var(--gold)}
-.av:before{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px dashed var(--red)}
-.av img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 20%;position:absolute;inset:0}
-/* shell */
-.shell{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
-aside.sb{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:var(--side);border-right:1px solid var(--ln)}
-.bh{display:flex;align-items:center;gap:10px;padding:18px 18px;border-bottom:1px solid var(--ln);font-size:24px;line-height:1}
-.bh svg{width:22px;height:22px;color:var(--red);flex:none}
-.pf{text-align:center;padding:26px 14px 20px}
-.pf .av{width:92px;height:92px;margin:0 auto 14px}
-.pf b{display:block;font-size:22px;line-height:1.1}.pf span{color:var(--gold);font-size:12px}
-.nv{display:flex;flex-direction:column;flex:1;border-top:1px solid var(--ln)}
-.nv button{display:flex;align-items:center;gap:12px;background:none;border:0;border-bottom:1px solid var(--ln);padding:13px 18px;cursor:pointer;color:var(--mu);text-align:left;font-weight:500}
-.nv button svg{width:17px;height:17px;flex:none}
-.nv button:hover{color:var(--tx);background:var(--pn2)}
-.nv button.on{color:#fff;background:var(--redd)}
-.nv i{margin-left:auto;font-style:normal;font-size:12px;opacity:.85}
-.foot{padding:16px 18px;display:flex;flex-direction:column;gap:8px}
-.mn{min-width:0}
-.tb{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:12px 28px;background:var(--pn);border-bottom:1px solid var(--ln)}
-.tb .in{margin:0;max-width:340px}
-.tl{display:flex;align-items:center;gap:14px;color:var(--mu);font-size:13px}
-.tl a,.tl button{background:none;border:0;color:var(--mu);cursor:pointer;padding:0;text-decoration:none}
-.tl a:hover,.tl button:hover{color:var(--tx)}
-.tl s{width:1px;height:14px;background:var(--ln);text-decoration:none}
-.strip{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 28px;background:var(--pn2);border-bottom:1px solid var(--ln);min-height:62px}
-.strip h2{margin:0;font-size:34px;line-height:1}
-main{padding:26px 28px 60px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.014) 0 70px,transparent 70px 140px)}
-.sub{margin:0 0 20px;color:var(--mu)}
-/* dashboard cards */
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-.c{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:20px;min-height:230px;display:flex;flex-direction:column}
-.c h4{margin:0 0 2px;font-size:22px;line-height:1.1}
-.c small{color:var(--mu);display:block;margin-bottom:16px}
-.donut{position:relative;width:140px;height:140px;margin:6px auto 0}
-.donut svg{transform:rotate(-90deg);width:100%;height:100%}
-.donut b{position:absolute;inset:0;display:grid;place-items:center;font:400 34px 'Bebas Neue',sans-serif;letter-spacing:.04em}
-.pb{margin-bottom:14px}.pb div{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
-.pb i{display:block;height:12px;border-radius:2px;background:var(--bg);overflow:hidden}.pb em{display:block;height:100%;border-radius:2px}
-.bars{display:flex;align-items:flex-end;gap:12px;height:140px;border-bottom:1px solid var(--ln);padding:0 6px;margin-top:auto}
-.bars div{flex:1;border-radius:2px 2px 0 0;min-height:4px;position:relative}
-.bars div span{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:12px;color:var(--mu)}
-.lab{display:flex;gap:12px;padding:5px 6px 0;font-size:11px;color:var(--mu)}.lab span{flex:1;text-align:center}
-.qa{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.qa li{display:flex;align-items:center;gap:12px}.qa li:before{content:"";width:12px;height:12px;border-radius:2px;background:var(--q);flex:none}
-.qa button{background:none;border:0;padding:0;cursor:pointer;text-align:left}.qa button:hover{color:var(--gold)}
-.big{background:var(--redd);border-radius:6px;padding:16px 20px;font:400 56px/1 'Bebas Neue',sans-serif;letter-spacing:.04em;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
-.big span{font:500 13px Inter;opacity:.9}
-.aw{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
-.aw li{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.aw b{font-weight:600;display:block;font-size:14px}.aw span{font-size:12px;color:var(--mu)}
-.aw em{font-style:normal;font-size:12px;font-weight:600;color:var(--c);border:1px solid var(--c);border-radius:99px;padding:1px 10px;flex:none}
-/* list */
-.list{background:var(--pn);border:1px solid var(--ln);border-radius:8px;overflow:hidden}
-.row{display:flex;gap:16px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--ln)}
-.row:last-child{border:0}.row:hover{background:var(--pn2)}
-.th{width:64px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--ln);flex:none}
-.dot{width:12px;height:12px;border-radius:50%;flex:none}
-.rm{flex:1;min-width:0}
-.rm b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rm span{display:block;color:var(--mu);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bd{font-size:12px;color:var(--gold);border:1px solid #4a4020;background:rgba(219,185,107,.08);border-radius:99px;padding:2px 10px;flex:none}
-.ra{display:flex;gap:6px;flex:none}
-.ic{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--ln);background:transparent;border-radius:6px;cursor:pointer;color:var(--mu)}
-.ic:hover{color:var(--tx);border-color:#2e6a49}.ic.d:hover{color:var(--red);border-color:var(--redd)}
-.ic svg{width:16px;height:16px}
-.ic{text-decoration:none}
-.dr.wide{width:min(900px,100%)}
-.aib{background:var(--pn2);border:1px solid var(--ln);border-left:4px solid var(--gold);border-radius:8px;padding:16px;margin-bottom:22px}.aib b{display:block;font-size:15px}.aib small{display:block;color:var(--mu);margin:2px 0 12px}
-.r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.r2 .in{margin-bottom:10px}.aibtn{display:flex;gap:10px;flex-wrap:wrap}
-.seoc{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:16px;margin:8px 0 10px}.seoc h5{margin:0 0 8px;font-size:15px}
-.sbar{height:10px;background:var(--bg);border-radius:99px;overflow:hidden;margin-bottom:12px}.sbar i{display:block;height:100%;border-radius:99px}
-.seoc ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13px}.seoc li:before{content:"\2715";color:var(--red);margin-right:8px}.seoc li.ok:before{content:"\2713";color:var(--ok)}.seoc li.ok{color:var(--mu)}
-.tbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.tbar button{background:var(--pn2);border:1px solid var(--ln);border-radius:6px;padding:6px 11px;font-size:13px;cursor:pointer;color:var(--tx)}.tbar button:hover{border-color:#2e6a49}.tbar .sp{flex:1}
-textarea.mdt{min-height:340px;font:400 14px/1.7 ui-monospace,Consolas,monospace}
-.pvw{min-height:340px;background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:20px;margin-bottom:16px;font-size:15px;line-height:1.75}
-.pvw h2,.pvw h3,.pvw h4{margin:18px 0 8px}.pvw img{max-width:100%;border-radius:6px}.pvw blockquote{border-left:3px solid var(--red);margin:14px 0;padding:2px 16px;background:var(--pn)}.pvw code{background:var(--pn2);padding:1px 5px;border-radius:4px}.pvw pre{background:var(--pn);padding:12px;border-radius:6px;overflow:auto}.pvw a{color:var(--gold)}
-.empty{padding:46px 20px;text-align:center;color:var(--mu)}.empty b{display:block;color:var(--tx);font-size:16px;margin-bottom:4px}
-/* drawer */
-.ov{position:fixed;inset:0;background:rgba(2,6,4,.65);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}.ov.open{opacity:1;pointer-events:auto}
-.dr{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--pn);border-left:1px solid var(--ln);transform:translateX(100%);transition:transform .25s;z-index:41;display:flex;flex-direction:column}.dr.open{transform:none}
-.dh{padding:20px 24px;border-bottom:1px solid var(--ln);display:flex;justify-content:space-between;align-items:center;background:var(--pn2)}.dh h3{margin:0;font-size:30px}
-.db{padding:24px;overflow:auto;flex:1}
-.df{padding:16px 24px;border-top:1px solid var(--ln);display:flex;gap:10px;justify-content:flex-end}
-img.pv{width:100%;max-height:170px;object-fit:cover;border-radius:6px;border:1px solid var(--ln);margin-bottom:10px}
-.hint{color:var(--mu);font-size:12px;margin:-10px 0 16px}
-dialog{background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:10px;padding:26px;max-width:380px}
-dialog::backdrop{background:rgba(2,6,4,.7)}dialog h4{margin:0 0 8px;font-size:18px}dialog p{margin:0 0 22px;color:var(--mu)}dialog div{display:flex;gap:10px;justify-content:flex-end}
-.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);background:var(--pn2);border:1px solid var(--ln);border-left:4px solid var(--ok);padding:11px 18px;border-radius:6px;opacity:0;transition:.25s;z-index:60;pointer-events:none}
-.toast.show{opacity:1;transform:translate(-50%,0)}.toast.bad{border-left-color:var(--red)}
-@media(max-width:1000px){.grid{grid-template-columns:1fr 1fr}}
-@media(max-width:820px){
-.shell{grid-template-columns:1fr}
-aside.sb{position:static;height:auto}
-.pf{display:flex;align-items:center;gap:14px;text-align:left;padding:14px 18px}.pf .av{margin:0;width:56px;height:56px;font-size:22px}
-.nv{flex-direction:row;overflow-x:auto}.nv button{border-bottom:0;border-right:1px solid var(--ln);white-space:nowrap;padding:12px 16px}.nv i{display:none}
-.foot{display:none}
-.tb,.strip,main{padding-left:16px;padding-right:16px}.tl span{display:none}
-.grid{grid-template-columns:1fr}.bd{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--card);border:1px solid var(--card-b);border-left:4px solid var(--ok);padding:12px 20px;border-radius:10px;opacity:0;transition:all .3s ease;z-index:60;pointer-events:none;box-shadow:0 8px 32px rgba(0,0,0,.35);font-size:13.5px;min-width:260px}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.bad{border-left-color:var(--bad)}
 
-/* ===== Top Header Bar ===== */
-.ab-topbar{
-  display:flex;align-items:center;justify-content:space-between;
-  gap:16px;padding:14px 24px;background:var(--pn);border-bottom:1px solid var(--ln);
-}
-.ab-hamburger{background:none;border:none;color:var(--mu);cursor:pointer;font-size:20px;padding:0 8px;line-height:1}
-.ab-hamburger:hover{color:var(--tx)}
-.ab-brand .ab-welcome{font-size:17px;font-weight:700;color:var(--tx);letter-spacing:-0.01em}
-.ab-brand .ab-subtitle{font-size:12.5px;color:var(--mu)}
-.ab-topbar-right{display:flex;align-items:center;gap:12px}
-.ab-search{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:8px 14px;width:300px;color:var(--tx);font:inherit}
-.ab-search::placeholder{color:var(--mu)}
-.ab-bell{background:none;border:none;color:var(--mu);cursor:pointer;font-size:18px;line-height:1}
-.ab-bell:hover{color:var(--tx)}
-.ab-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#1c6b4b,#e2b755);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;box-shadow:0 4px 12px rgba(226,183,85,0.25)}
+/* ===== Drawer / Dialog / Overlay ===== */
+.ov{position:fixed;inset:0;background:rgba(4,10,6,.7);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+.ov.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--card);border-left:1px solid var(--card-b);transform:translateX(100%);transition:transform .3s ease;z-index:41;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.35)}
+.drawer.open{transform:none}
+.drawer-head{padding:18px 24px;border-bottom:1px solid var(--card-b);display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.15)}
+.drawer-head h3{margin:0;font:400 22px 'Bebas Neue',sans-serif;letter-spacing:.02em}
+.drawer-body{padding:24px;overflow:auto;flex:1}
+.drawer-foot{padding:16px 24px;border-top:1px solid var(--card-b);display:flex;gap:10px;justify-content:flex-end;background:rgba(0,0,0,.05)}
+.field{margin-bottom:18px}
+.field label{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;color:var(--text);margin:0 0 7px}
+.field .req{color:var(--bad);margin-left:4px}
+.field input,.field select,.field textarea{width:100%;background:#06140c;border:1px solid var(--card-b);border-radius:10px;padding:10px 14px;color:var(--text);font-size:14px;transition:border-color .2s}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+.field textarea{resize:vertical;min-height:110px}
+.field-hint{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.4}
+.field-error{color:var(--bad);font-size:12px;margin-top:5px;display:none}
+.field-error.show{display:block}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--card-b);border-radius:10px;padding:26px;max-width:380px}
+dialog::backdrop{background:rgba(4,10,6,.7)}
+dialog h4{margin:0 0 8px;font-size:18px;font:400 18px 'Bebas Neue',sans-serif}
+dialog p{margin:0 0 22px;color:var(--muted)}
+dialog div{display:flex;gap:10px;justify-content:flex-end}
 
-/* ===== Sidebar Restructure ===== */
-aside.sb .ab-profile-card{padding:20px 18px;text-align:center}
-aside.sb .ab-profile-card .av{width:72px;height:72px;margin:0 auto 12px;border-radius:50%;font-size:28px}
-aside.sb .ab-profile-card b{display:block;font-size:17px;line-height:1.1}
-aside.sb .ab-profile-card span{color:var(--mu);font-size:12px}
-aside.sb .ab-view-live-card{padding:16px 18px;border-bottom:1px solid var(--ln)}
-aside.sb .ab-view-live-label{font-size:12px;color:var(--mu);display:block;margin-bottom:8px}
-aside.sb .ab-view-live-btn{width:100%;padding:10px;text-align:center;background:var(--maccent);border:none;color:var(--maccent-ink);font-weight:700;border-radius:10px;cursor:pointer;font:inherit}
-aside.sb .ab-view-live-btn:hover{filter:brightness(1.07)}
-aside.sb .ab-group-label{font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--mu);padding:14px 18px 8px;font-weight:700}
-aside.sb .ab-sidebar-footer{padding:18px;border-top:1px solid var(--ln);display:flex;flex-direction:column;gap:10px}
-aside.sb .ab-sidebar-email{font-size:12px;color:var(--mu)}
-aside.sb .ab-sidebar-logout{background:none;border:1px solid var(--ln);color:var(--tx);padding:9px 14px;border-radius:10px;cursor:pointer;text-align:left;font:inherit;font-weight:500}
-aside.sb .ab-sidebar-logout:hover{border-color:#2e6a49;background:var(--pn2)}
-
-/* Nav active = gold translucent pill */
-.nv button.on{background:rgba(226,183,85,.14);color:#fff;border-color:rgba(226,183,85,.35)}
-
-/* ===== Mockup design tokens (dark green + gold) ===== */
-:root{
-  --mbg:#06100c;--mside:#08130e;--mcard:rgba(255,255,255,.035);--mcard-b:rgba(255,255,255,.09);
-  --mfield:#050d0a;--mfield-b:rgba(255,255,255,.12);--mtext:#e9f2ec;--mmuted:#8fa89a;
-  --maccent:#e2b755;--maccent-ink:#1b1403;--mok:#34d399;--mwarn:#f5a524;--mbad:#f87171;
-  --minfo:#7dd3c0;--mr:14px;--mr-sm:10px;
-}
-/* Top header bar */
-.m-top{display:flex;align-items:center;gap:16px;padding:16px 28px;border-bottom:1px solid var(--mcard-b);background:transparent}
-.m-burger{width:34px;height:34px;border:1px solid var(--mcard-b);border-radius:9px;display:grid;place-items:center;background:transparent;color:var(--mtext);cursor:pointer}
-.m-burger:hover{background:rgba(255,255,255,.05)}
-.m-welcome{font-size:19px;margin:0;color:var(--mtext);font-weight:700}
-.m-sub{color:var(--mmuted);font-size:12.5px;margin:2px 0 0}
-.m-top .sp{flex:1}
-.m-search{width:260px;max-width:34vw;background:var(--mfield);border:1px solid var(--mfield-b);color:var(--mtext);border-radius:var(--mr-sm);padding:0 12px;height:42px;font:inherit;color-scheme:dark}
-.m-search::placeholder{color:#5d7467}
-.m-bell{width:34px;height:34px;border-radius:50%;border:1px solid var(--mcard-b);background:transparent;color:var(--mtext);cursor:pointer}
-.m-me{width:34px;height:34px;border-radius:50%;background:var(--maccent);color:var(--maccent-ink);display:grid;place-items:center;font-weight:700}
-
-/* Sidebar (grouped, mockup) */
-.m-side.sb{background:var(--mside);border-right:1px solid var(--mcard-b);padding:18px 14px;gap:6px}
-.m-brand{display:flex;align-items:center;gap:10px;padding:4px 6px 14px}
-.m-avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#1c6b4b,#e2b755);display:grid;place-items:center;font-weight:700;color:#fff}
-.m-brand b{display:block;color:var(--mtext)}.m-brand small{color:var(--mmuted)}
-.m-grp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mmuted);padding:14px 10px 4px;font-weight:600}
-.m-nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;color:#cfe0d6;text-decoration:none;background:transparent;border:0;width:100%;text-align:left;font:inherit;cursor:pointer}
-.m-nav:hover{background:rgba(255,255,255,.05)}
-.m-nav.on{background:rgba(226,183,85,.14);color:#fff;box-shadow:inset 0 0 0 1px rgba(226,183,85,.35)}
-.m-nav i{width:16px;height:16px;border-radius:5px;border:1.5px solid currentColor;opacity:.7;flex:0 0 16px}
-.m-live{margin-top:auto;border:1px solid var(--mcard-b);border-radius:12px;padding:12px;background:var(--mcard)}
-.m-live p{color:var(--mmuted);margin-bottom:8px;font-size:13px;margin-top:0}
-.m-live-btn{width:100%;padding:10px 12px;background:var(--maccent);border:none;color:var(--maccent-ink);font-weight:700;border-radius:var(--mr-sm);cursor:pointer;font:inherit}
-.m-live-btn:hover{filter:brightness(1.07)}
-.m-user{padding:10px 6px 0;color:var(--mmuted);font-size:12px}
-
-/* Auto Blog page */
-.m-page{padding:24px 28px 60px;display:flex;flex-direction:column;gap:20px;max-width:1380px}
-.m-card{background:var(--mcard);border:1px solid var(--mcard-b);border-radius:var(--mr);padding:22px}
-.m-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
-.m-ch h2{font-size:20px;margin:0;color:var(--mtext)}.m-ch p{color:var(--mmuted);font-size:13px;margin-top:2px}
-.m-page label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--mtext)}
-.m-page label em{font-style:normal;font-weight:400;color:var(--mmuted)}
-.m-help{color:var(--mmuted);font-size:12px;margin-top:6px}
-.m-page input,.m-page select,.m-page textarea{width:100%;background:var(--mfield);border:1px solid var(--mfield-b);color:var(--mtext);border-radius:var(--mr-sm);padding:0 12px;height:42px;font:inherit;color-scheme:dark}
-.m-page textarea{height:auto;padding:12px;resize:vertical;line-height:1.5}
-.m-page input:focus,.m-page select:focus,.m-page textarea:focus{outline:2px solid rgba(226,183,85,.55);outline-offset:1px}
-.m-page input::placeholder,.m-page textarea::placeholder{color:#5d7467}
-.m-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:var(--mr-sm);border:1px solid var(--mfield-b);background:transparent;color:var(--mtext);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none}
-.m-btn:hover{background:rgba(255,255,255,.06)}
-.m-btn.pri{background:var(--maccent);border-color:var(--maccent);color:var(--maccent-ink)}
-.m-btn.pri:hover{filter:brightness(1.07)}
-.m-btn.sm{height:32px;padding:0 12px;font-size:12.5px}
-.m-btn:disabled{opacity:.6;cursor:wait}
-.m-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.m-pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(255,255,255,.08);color:#cfe0d6}
-.m-pill.ok{background:rgba(52,211,153,.16);color:var(--mok)}
-.m-pill.warn{background:rgba(245,165,36,.16);color:var(--mwarn)}
-.m-pill.bad{background:rgba(248,113,113,.16);color:var(--mbad)}
-.m-pill.info{background:rgba(125,211,192,.14);color:var(--minfo)}
-.m-warn{color:var(--mwarn);font-size:12px}
-.m-two{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
-.m-stack{display:flex;flex-direction:column;gap:16px}
-.m-fgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.m-sw{display:flex;align-items:center;gap:10px}
-.m-toggle{width:44px;height:24px;border-radius:999px;background:#2a3a32;position:relative;cursor:pointer;flex:0 0 44px}
-.m-toggle:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
-.m-toggle.on{background:rgba(226,183,85,.5)}
-.m-toggle.on:after{transform:translateX(20px);background:var(--maccent)}
-.m-tscroll{overflow-x:auto;margin-top:18px;border:1px solid var(--mcard-b);border-radius:12px}
-.m-thead,.m-trow{display:grid;grid-template-columns:minmax(230px,1.5fr) 120px 200px 270px 110px 120px 110px;gap:16px;min-width:1160px;padding:14px 16px;align-items:start}
-.m-thead{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mmuted);background:rgba(255,255,255,.03);border-bottom:1px solid var(--mcard-b);align-items:center}
-.m-trow{border-bottom:1px solid var(--mcard-b)}.m-trow:last-child{border-bottom:0}
-.m-ttl{font-weight:700;font-size:15px;line-height:1.35;color:var(--mtext)}
-.m-meta{color:var(--mmuted);font-size:12px;margin:4px 0}
-.m-inl{display:flex;gap:6px;margin-top:8px}.m-inl input{height:32px;font-size:12.5px}
-.m-sched{display:flex;flex-direction:column;gap:6px}
-.m-sched .m-when{font-size:12px;color:#cfe0d6;margin-top:2px}
-.m-imgcell{display:flex;flex-direction:column;gap:8px}
-.m-thumb{height:70px;border-radius:10px;border:1px solid var(--mcard-b);display:flex;align-items:flex-end;padding:8px;font-weight:700;font-size:13px;background:linear-gradient(135deg,#124a35,#0b2a20 60%,#3a2f10);background-size:cover;background-position:center;color:#fff}
-.m-thumb.none{align-items:center;justify-content:center;color:var(--mmuted);font-weight:500;background:rgba(255,255,255,.03);border-style:dashed}
-.m-acts{display:flex;gap:6px;flex-wrap:wrap}
-.m-ib{width:30px;height:30px;border-radius:8px;border:1px solid var(--mfield-b);background:transparent;color:#cfe0d6;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-.m-ib:hover{background:rgba(255,255,255,.06)}
-.m-ib.del:hover{color:var(--mbad);border-color:var(--mbad)}
-.m-lscroll{overflow-x:auto;border:1px solid var(--mcard-b);border-radius:12px}
-.m-lhead,.m-lrow{display:grid;grid-template-columns:170px minmax(260px,1.4fr) minmax(220px,1fr) minmax(220px,1fr);gap:16px;min-width:900px;padding:13px 16px;align-items:center}
-.m-lhead{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mmuted);background:rgba(255,255,255,.03);border-bottom:1px solid var(--mcard-b)}
-.m-lrow{border-bottom:1px solid var(--mcard-b);color:var(--mtext)}.m-lrow:last-child{border-bottom:0}
-.m-lrow a{color:var(--maccent);text-decoration:none;font-weight:600}
-.m-lrow small{display:block;color:var(--mmuted)}
-.m-filters{display:grid;grid-template-columns:1fr 200px auto;gap:12px;align-items:center;margin-bottom:18px}
-.m-chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:0;white-space:nowrap;color:var(--mtext);font-size:13px}
-.m-chk input{width:16px;height:16px}
-.m-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.m-post{border:1px solid var(--mcard-b);border-radius:14px;overflow:hidden;background:rgba(255,255,255,.03);display:flex;flex-direction:column}
-.m-cover{aspect-ratio:16/9;display:flex;align-items:flex-end;padding:14px;font-size:20px;font-weight:800;line-height:1.15;background:linear-gradient(135deg,#0f5a3f,#0a2a20 55%,#4a3a10);background-size:cover;background-position:center;color:#fff}
-.m-cover.b{background:linear-gradient(135deg,#1b4d63,#0a2230 60%,#0f5a3f)}
-.m-pb{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
-.m-pb h3{font-size:15px;line-height:1.35;margin:0;color:var(--mtext)}.m-pb .m-row:last-child{margin-top:auto}
-.m-empty{padding:24px;text-align:center;color:var(--mmuted);font-size:13px}
-@media (max-width:1100px){.m-two{grid-template-columns:1fr}.m-grid{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:680px){.m-page{padding:16px}.m-top{padding:12px 16px}.m-search{display:none}.m-fgrid{grid-template-columns:1fr}.m-grid{grid-template-columns:1fr}.m-filters{grid-template-columns:1fr}}
-
+/* ===== Non-Auto-Blog views (dashboard, lists) ===== */
+.stat-card{background:var(--card);border:1px solid var(--card-b);border-radius:var(--r);padding:20px}
+.stat-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.stat-label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.stat-icon{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:rgba(226,183,85,.1);color:var(--accent)}
+.stat-value{font:400 36px 'Bebas Neue',sans-serif;margin:0 0 6px;letter-spacing:.01em}
+.stat-desc{font-size:12.5px;color:var(--muted)}
+.table-wrap{background:var(--card);border:1px solid var(--card-b);border-radius:var(--r);overflow:hidden}
+.table{width:100%;border-collapse:collapse}
+.table th{text-align:left;padding:14px 20px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--card-b);background:rgba(255,255,255,.02)}
+.table td{padding:14px 20px;border-bottom:1px solid var(--card-b);font-size:13.5px;vertical-align:middle}
+.table tr:last-child td{border-bottom:0}
+.table tr:hover{background:rgba(255,255,255,.03)}
+.empty-state{text-align:center;padding:60px 24px;color:var(--muted)}
+.empty-state h3{color:var(--text);font-size:18px;margin:0 0 6px}
 </style>
 </head>
 <body>
 
 <div id="login" class="auth" hidden>
   <div class="acard">
-    <div class="av" style="width:84px;height:84px;margin:0 auto"><span>PK</span><img src="assets/profile-blazer.jpg" alt="" onerror="this.remove()"></div>
-    <h1 class="bb">Punit<em> </em>Kundu</h1>
+    <div class="brand">
+      <div class="av">P</div>
+      <div><b>Punit Kundu</b><small>Admin</small></div>
+    </div>
+    <h1 class="bb">Admin</h1>
     <p>Sign in to manage your portfolio.</p>
-    <label for="em">Email</label><input class="in" id="em" type="email" autocomplete="username">
-    <label for="pw">Password</label><input class="in" id="pw" type="password" autocomplete="current-password">
-    <button class="btn pri" id="lbtn" style="width:100%;justify-content:center">Sign in</button>
+    <label for="em">Email</label>
+    <input class="in" id="em" type="email" autocomplete="username">
+    <label for="pw">Password</label>
+    <input class="in" id="pw" type="password" autocomplete="current-password">
     <div class="err" id="lerr"></div>
+    <button class="btn pri" id="lbtn">Sign in</button>
   </div>
 </div>
 
-<div id="app" class="shell" hidden>
-  <aside class="sb m-side">
-    <div class="m-brand">
-      <div class="m-avatar">P</div>
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <div class="brand">
+      <div class="avatar">P</div>
       <div><b>Punit Kundu</b><small>Admin panel</small></div>
     </div>
-    <div class="m-grp">Main</div>
-    <button class="m-nav" data-k="dashboard"><i></i>Dashboard</button>
-    <div class="m-grp">Content</div>
-    <button class="m-nav" data-k="projects"><i></i>Projects</button>
-    <button class="m-nav" data-k="services"><i></i>Services</button>
-    <div class="m-grp">Pages</div>
-    <button class="m-nav" data-k="profiles"><i></i>Hero</button>
-    <button class="m-nav" data-k="testimonials"><i></i>About &amp; FAQ</button>
-    <button class="m-nav" data-k="experience"><i></i>Experience</button>
-    <button class="m-nav" data-k="awards"><i></i>Education</button>
-    <button class="m-nav" data-k="skills"><i></i>Tech Stack</button>
-    <button class="m-nav" data-k="profiles#contact"><i></i>Contact</button>
-    <div class="m-grp">Inbox</div>
-    <button class="m-nav" data-k="messages"><i></i>Messages</button>
-    <div class="m-grp">Blog</div>
-    <button class="m-nav" data-k="blog_posts"><i></i>Posts</button>
-    <button class="m-nav" data-k="auto_blog"><i></i>Auto Blog</button>
-    <div class="m-grp">Site</div>
-    <button class="m-nav" data-k="settings_page"><i></i>Settings</button>
-    <div class="m-live"><p>View live portfolio</p><a class="m-live-btn" href="https://punit-kundu.vercel.app" target="_blank" rel="noopener" style="display:inline-block;text-align:center;text-decoration:none">Open site</a></div>
-    <div class="m-user">kundupunit927@gmail.com<br><button id="out" class="m-nav" style="padding-left:0;margin-top:4px;width:auto">Logout</button></div>
+    <div class="grp">Main</div>
+    <a class="nav" data-k="dashboard"><i></i>Dashboard</a>
+    <div class="grp">Content</div>
+    <a class="nav" data-k="projects"><i></i>Projects</a>
+    <a class="nav" data-k="services"><i></i>Services</a>
+    <div class="grp">Pages</div>
+    <a class="nav" data-k="profiles"><i></i>Hero</a>
+    <a class="nav" data-k="testimonials"><i></i>About &amp; FAQ</a>
+    <a class="nav" data-k="experience"><i></i>Experience</a>
+    <a class="nav" data-k="awards"><i></i>Education</a>
+    <a class="nav" data-k="skills"><i></i>Tech Stack</a>
+    <a class="nav" data-k="profiles#contact"><i></i>Contact</a>
+    <div class="grp">Inbox</div>
+    <a class="nav" data-k="messages"><i></i>Messages</a>
+    <div class="grp">Blog</div>
+    <a class="nav" data-k="blog_posts"><i></i>Posts</a>
+    <a class="nav" data-k="auto_blog"><i></i>Auto Blog</a>
+    <div class="grp">Site</div>
+    <a class="nav" data-k="settings_page"><i></i>Settings</a>
+    <div class="live"><p>View live portfolio</p><a class="btn pri sm" href="https://punit-kundu.vercel.app" target="_blank" rel="noopener">Open site</a></div>
+    <div class="user">kundupunit927@gmail.com<br><a class="nav" href="#" id="out" style="padding-left:0">Logout</a></div>
   </aside>
-  <div class="mn">
-    <header class="m-top" id="mtop">
-      <button class="m-burger" id="mburger" aria-label="Menu">&#9776;</button>
-      <div class="m-brand"><div class="m-welcome">Welcome back, Punit Kundu</div><p class="m-sub">Here is what is happening on your portfolio.</p></div>
+
+  <div>
+    <header class="top">
+      <div class="burger">&#9776;</div>
+      <div>
+        <h1>Welcome back, Punit Kundu</h1>
+        <p>Here is what is happening on your portfolio.</p>
+      </div>
       <div class="sp"></div>
-      <input class="m-search" id="globalSearch" placeholder="Search projects...">
-      <button class="m-bell" id="mbell" aria-label="Notifications">&#128276;</button>
-      <div class="m-me">P</div>
+      <input class="search" id="globalSearch" placeholder="Search projects...">
+      <div class="bell" id="mbell"></div>
+      <div class="me">P</div>
     </header>
-    <div class="strip" id="strip"><h2 class="bb" id="ptitle"></h2><button class="btn pri" id="add"></button></div>
-    <main id="mainArea"><p class="sub" id="psub"></p><div id="dash" class="grid" hidden></div><div class="list" id="list"></div><div id="editor" hidden></div>
-<div id="editor-error" style="color:var(--red);padding:14px 28px;background:var(--pn);border:1px solid var(--ln);border-radius:8px;margin:0 28px 20px;" hidden></div></main>
+
+    <main class="page" id="auto-blog-page">
+      <div id="view-container"></div>
+    </main>
   </div>
 </div>
 
 <div class="ov" id="ov"></div>
-<aside class="dr" id="dr" aria-label="Edit form">
-  <div class="dh"><h3 class="bb" id="dt"></h3><button class="ic" id="dx" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="db" id="fields"></div>
-  <div class="df"><button class="btn" id="cancel">Cancel</button><button class="btn pri" id="save">Save changes</button></div>
+<aside class="drawer" id="dr" aria-label="Edit form">
+  <div class="drawer-head"><h3 id="dt"></h3><button class="btn" id="dx" style="background:none;border:none;color:var(--muted);font-size:18px;padding:0">&#215;</button></div>
+  <div class="drawer-body" id="fields"></div>
+  <div class="drawer-foot"><button class="btn" id="cancel">Cancel</button><button class="btn pri" id="save">Save changes</button></div>
 </aside>
-<dialog id="dlg"><h4 id="dh4"></h4><p>This cannot be undone.</p><div><button class="btn" id="dno">Cancel</button><button class="btn dng" id="dyes">Delete</button></div></dialog>
+<dialog id="dlg"><h4 id="dh4" style="margin:0 0 10px;font:400 20px 'Bebas Neue',sans-serif">Confirm Delete</h4><p style="color:var(--muted);margin:0 0 20px;font-size:13.5px">This action cannot be undone.</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn" id="dno">Cancel</button><button class="btn dng" id="dyes">Delete</button></div></dialog>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -372,7 +263,6 @@ const GROUP = {crk:'Cricket',ai:'AI tools',dev:'Development',mk:'Marketing and v
 const GCOL = {crk:'#ef5a50',ai:'#dbb96b',dev:'#8fd0ff',mk:'#5fd39a',bz:'#dfe6f2'};
 const GOPT = Object.keys(GROUP).map(k => [k, GROUP[k]]);
 
-// f = [column, label, type, options or hint]
 const T = {
   profiles:{label:'Profile',one:'profile',desc:'Your name, location and contact details shown in the About section.',title:'name',sub:'role',order:'name',single:true,f:[['name','Full name'],['from_location','Location'],['role','Role'],['company','Company'],['program','Program'],['institution','Institution'],['interests','Interests'],['email','Contact email'],['availability','Availability message','textarea'],['resume_url','Resume (PDF)','pdf'],['linkedin_url','LinkedIn URL'],['youtube_url','YouTube URL'],['instagram_url','Instagram URL'],['github_url','GitHub URL']]},
   projects:{label:'Projects',one:'project',desc:'Work shown in the Projects section, lowest order first.',title:'title',sub:'description',badge:'category',order:'display_order',f:[['category','Category'],['title','Title'],['description','Description','textarea'],['link_url','Project link'],['image_url','Cover image','image'],['display_order','Order','number','Lowest number appears first.']]},
@@ -398,7 +288,7 @@ const T = {
     ['cover_url','Cover image','image','Best size 1200 × 630 px, under 300 KB. Upload or paste a link.'],
     ['cover_alt','Cover image alt text','text','Short sentence describing the cover image (5 to 15 words).'],
     ['content','Article','markdown','Write the full blog here. Include your experience notes in at least 2 places.'],
-    ['headings','Headings plan (H2/H3)','text','Heading outline, for example: H2: Projects · H3: About Me. Get this approved before writing.'],
+    ['headings','Headings plan (H2/H3)','text','Heading outline, for example: H2: Projects · H3: About Me.'],
     ['faqs','FAQs','textarea','3 to 5 questions with answers, one per line as Q: ... A: ....'],
     ['internal_links','Internal links','text','2 to 3 links to your own published blogs, one per line.'],
     ['facts_to_check','Facts to check (list)','textarea','Every number, name, date or fact AI wrote — one per line. Tick each after you verify.'],
@@ -418,22 +308,34 @@ const cnt = {};
 function toast(t, bad){ const e=$('toast'); e.textContent=t; e.className='toast show'+(bad?' bad':''); clearTimeout(toast.t); toast.t=setTimeout(()=>e.className='toast',2600); }
 
 async function boot(){
-  try{ const { data:{ session }, error } = await sb.auth.getSession(); if(error) throw error; show(session); }
-  catch(e){ showErrorTop('Auth error: ' + (e && e.message ? e.message : String(e))); show(null); }
+  try{
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Auth timeout')), 10000));
+    const { data:{ session }, error } = await Promise.race([sb.auth.getSession(), timeout]);
+    if(error) throw error;
+    show(session);
+  } catch(e){
+    showErrorTop('Auth error: ' + (e && e.message ? e.message : String(e)));
+    show(null);
+  }
 }
 function showErrorTop(msg){
   const app = $('app'); if(app) app.hidden = true;
   const login = $('login'); if(login){ login.hidden = false; const lerr = $('lerr'); if(lerr) lerr.textContent = msg; }
 }
 function show(session){
-  $('login').hidden = !!session; $('app').hidden = !session;
-  if(session){ $('who').textContent = session.user.email; buildNav(); counts().then(() => { if(cur==='dashboard') dash(); }).catch(() => { if(cur==='dashboard') dash(); }); go(cur); }
+  try{
+    $('login').hidden = !!session; $('app').hidden = !session;
+    if(session){ buildNav(); counts().then(() => { if(cur==='dashboard') dash(); }).catch(() => { if(cur==='dashboard') dash(); }); go(cur); }
+  } catch(e){
+    console.error('show error', e);
+    showErrorTop('App error: ' + (e && e.message ? e.message : String(e)));
+    $('login').hidden = false; $('app').hidden = true;
+  }
 }
 async function signIn(){
   $('lerr').textContent = ''; $('lbtn').disabled = true;
-  const { data, error } = await sb.auth.signInWithPassword({ email:$('em').value.trim(), password:$('pw').value });
-  $('lbtn').disabled = false;
-  if(error) $('lerr').textContent = 'Could not sign in: ' + error.message; else show(data.session);
+  try{ const { data, error } = await sb.auth.signInWithPassword({ email:$('em').value.trim(), password:$('pw').value }); $('lbtn').disabled = false; if(error) $('lerr').textContent = 'Could not sign in: ' + error.message; else show(data.session); }
+  catch(e){ $('lbtn').disabled = false; $('lerr').textContent = 'Sign in error: ' + (e && e.message ? e.message : String(e)); }
 }
 $('lbtn').onclick = signIn;
 $('pw').onkeydown = e => { if(e.key === 'Enter') signIn(); };
@@ -447,205 +349,153 @@ async function counts(){
   buildNav();
 }
 function buildNav(){
-  document.querySelectorAll('.m-nav[data-k]').forEach(b => {
+  document.querySelectorAll('.nav').forEach(b => {
     const dk = b.dataset.k;
     const k = dk === 'profiles#contact' ? 'profiles' : dk;
-    // Highlight Hero for profiles; don't double-highlight Contact
     const isOn = (dk === 'profiles#contact') ? false : (k === cur);
     b.classList.toggle('on', isOn);
-    // add count badge for tables
-    let badge = b.querySelector('i.count');
+    let badge = b.querySelector('.count');
     if(T[k] && cnt[k] !== undefined){
-      if(!badge){ badge = document.createElement('i'); badge.className='count'; badge.style.cssText='margin-left:auto;font-style:normal;font-size:11px;color:var(--mmuted)'; b.appendChild(badge); }
+      if(!badge){ badge = document.createElement('span'); badge.className='count'; b.appendChild(badge); }
       badge.textContent = cnt[k];
     } else if(badge){ badge.textContent=''; }
   });
 }
-document.querySelectorAll('.m-nav[data-k]').forEach(b => b.addEventListener('click', () => { const gs=document.getElementById('globalSearch'); if(gs) gs.value=''; const k=b.dataset.k; go(k==='profiles#contact'?'profiles':k); }));
-async function go(k){
-  cur = k; closeDrawer(); closeEditorIfOpen(); buildNav();
-  const isD = k === 'dashboard';
-  const isAB = k === 'auto_blog';
-  const isSettings = k === 'settings_page';
-  const c = T[k] || {label:'Settings', desc:'Site settings.', one:'Item', order:'id'};
-  $('dash').hidden = !isD;
-  $('list').hidden = isD;
-  const strip = $('strip'); if(strip) strip.style.display = (isD || isAB || isSettings) ? 'none' : 'flex';
-  $('psub').style.display = (isAB) ? 'none' : '';
-  $('ptitle').textContent = isD ? 'Dashboard' : (isSettings ? 'Settings' : c.label);
-  $('psub').textContent = isD ? 'A quick look at what is happening on your portfolio.' : (isSettings ? 'Manage site settings.' : (c.desc||''));
-  $('add').hidden = isD || isAB || isSettings || !!(c.readonly || c.single); 
-  if(!isD && !isAB && !isSettings) $('add').textContent = 'Add ' + (c.one||'item');
-  // global search behavior
-  const gs = $('globalSearch');
-  if(gs){
-    gs.placeholder = isAB ? 'Search posts...' : (isD ? 'Search...' : 'Search ' + (c.label||'').toLowerCase() + '...');
-    gs.value = '';
-    gs.oninput = () => {
-      if(cur === 'auto_blog'){ const v=gs.value; const s=$('ab-post-search'); if(s){ s.value=v; renderPostsGrid(); } }
-      else if(cur !== 'dashboard'){
-        const qv = gs.value.toLowerCase().trim();
-        rows = _allRows.filter(r=>JSON.stringify(r).toLowerCase().includes(qv));
-        renderList();
-      }
-    };
-  }
-  if(isD){ dash(); return; }
-  if(isSettings){
-    $('list').innerHTML = '<div class="m-page" style="padding:0"><div class="m-card"><div class="m-ch"><div><h2>Site settings</h2><p>General settings are managed in Supabase. Use the Auto Blog page for blog automation settings.</p></div></div><p style="color:var(--mmuted)">Owner: <b style="color:var(--mtext)">Punit Kundu</b><br>Email: kundupunit927@gmail.com<br>Portfolio: <a href="https://punit-kundu.vercel.app" target="_blank" style="color:var(--maccent)">punit-kundu.vercel.app</a></p></div></div>';
-    return;
-  }
-  if(isAB){ try{ renderAutoBlog(); }catch(e){ $('list').innerHTML = '<div class="empty"><b>Auto Blog not ready</b>' + esc(e.message) + '</div>'; } return; }
-  $('list').innerHTML = '<div class="empty">Loading...</div>';
-  const { data, error } = await sb.from(k).select('*').order(c.order, { ascending: !c.newest });
-  if(error){ $('list').innerHTML = `<div class="empty"><b>Could not load ${(c.label||k).toLowerCase()}</b>${esc(error.message)}</div>`; return; }
-  _allRows = data || []; rows = _allRows.slice(); cnt[k] = rows.length; buildNav(); renderList();
+document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', function(e){ e.preventDefault(); const k=this.dataset.k; go(k==='profiles#contact'?'profiles':k); }));
+
+function renderDashboard(){
+  const vc = $('view-container');
+  vc.innerHTML = '<div class="grid" id="dash"></div>';
+  dash();
 }
-async function dash(){
-  $('dash').innerHTML = '<div class="empty" style="grid-column:1/-1">Loading...</div>';
-  let p = { data: null }, s = { data: [] }, a = { data: [] }, m = { count: 0 };
-  try{ p = await sb.from('profiles').select('*').limit(1); }catch(e){}
-  try{ s = await sb.from('skills').select('category'); }catch(e){}
-  try{ a = await sb.from('awards').select('title,level').order('display_order').limit(3); }catch(e){}
-  try{ m = await sb.from('messages').select('*',{count:'exact',head:true}).eq('is_read',false); }catch(e){}
-  const prof = (p.data && p.data[0]) || {}, F = ['name','from_location','role','company','program','institution','interests','email','resume_url','linkedin_url','youtube_url','instagram_url'];
-  const filled = F.filter(k => String(prof[k] ?? '').trim()).length, pct = Math.round(filled / F.length * 100), C = 2 * Math.PI * 52;
-  const items = [['Blog posts',cnt.blog_posts,'#dbb96b'],['Projects',cnt.projects,'#ef5a50'],['Services',cnt.services,'#8fd0ff'],['Experience',cnt.experience,'#5fd39a'],['Awards',cnt.awards,'#ffd36b'],['Skills',cnt.skills,'#dfe6f2']], mx = Math.max(1, ...items.map(i => i[1] || 0));
-  const gs = Object.keys(GROUP).map(g => [g, (s.data || []).filter(x => x.category === g).length]), gm = Math.max(1, ...gs.map(x => x[1]));
-  const lv = ['#ef5a50','#dbb96b','#5fd39a'];
-  $('dash').innerHTML = `
-  <div class="c"><h4 class="bb">Profile completeness</h4><small>${filled} of ${F.length} details filled in</small>
-    <div class="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#12301f" stroke-width="14"/><circle cx="60" cy="60" r="52" fill="none" stroke="#ef5a50" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C*pct/100} ${C}"/></svg><b>${pct}%</b></div></div>
-  <div class="c"><h4 class="bb">Content on site</h4><small>Entries in each section</small>
-    ${items.map(i => `<div class="pb"><div><span>${i[0]}</span><b>${i[1] ?? 0}</b></div><i><em style="width:${(i[1]||0)/mx*100}%;background:${i[2]}"></em></i></div>`).join('')}</div>
-  <div class="c"><h4 class="bb">Skills by group</h4><small>${cnt.skills ?? 0} skills in the cloud</small>
-    <div class="bars">${gs.map(x => `<div style="height:${x[1]/gm*100}%;background:${GCOL[x[0]]}"><span>${x[1]}</span></div>`).join('')}</div>
-    <div class="lab">${gs.map(x => `<span>${esc(GROUP[x[0]].split(' ')[0])}</span>`).join('')}</div></div>
-  <div class="c"><h4 class="bb">Quick actions</h4><small>Jump straight to a new entry</small>
-    <ul class="qa">${[['blog_posts','Write a blog post','#ef5a50'],['projects','Add a project','#dbb96b'],['awards','Add an award','#5fd39a'],['skills','Add a skill','#8fd0ff']].map(x => `<li style="--q:${x[2]}"><button data-q="${x[0]}">${x[1]}</button></li>`).join('')}</ul></div>
-  <div class="c"><h4 class="bb">Messages</h4><small>Sent through your contact form</small>
-    <div class="big">${cnt.messages ?? 0}<span>${m.count || 0} unread</span></div><div><button class="btn" data-q="messages" data-n="1">Open messages</button></div></div>
-  <div class="c"><h4 class="bb">Latest awards</h4><small>First three in your scoreboard</small>
-    <ul class="aw">${(a.data || []).map((x,i) => `<li><div><b>${esc(x.title)}</b></div><em style="--c:${lv[i%3]}">${esc(x.level)}</em></li>`).join('') || '<li><span>No awards yet.</span></li>'}</ul></div>`;
-  $('dash').querySelectorAll('[data-q]').forEach(b => b.onclick = async () => { await go(b.dataset.q); if(!b.dataset.n) openForm(null); });
+function renderPostsList(){
+  const vc = $('view-container');
+  vc.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0;font-size:19px">Posts</h2><button class="btn pri" id="add-post-btn">+ Add post</button></div><div class="table-wrap" id="list"></div>';
+  $('add-post-btn').onclick = () => window.openBlogEditor('new');
+  $('list').innerHTML = '<div class="empty-state"><h3>Loading...</h3></div>';
+  const c = T.blog_posts;
+  sb.from(k => c.order).select('*').order(c.order, { ascending: !c.newest }).then(({data, error}) => {
+    if(error){ $('list').innerHTML = '<div class="empty-state"><h3>Error loading posts</h3></div>'; return; }
+    _allRows = data || []; rows = _allRows.slice(); cnt.blog_posts = rows.length; buildNav(); renderList();
+  });
+}
+function renderSettings(){
+  const vc = $('view-container');
+  vc.innerHTML = '<div class="card"><div style="padding:24px"><h3 style="margin:0 0 8px;font-size:20px">Site settings</h3><p style="color:var(--muted);margin:0 0 16px">General settings are managed in Supabase. Use the Auto Blog page for blog automation settings.</p><div style="display:flex;flex-direction:column;gap:10px"><div style="border:1px solid var(--card-b);padding:14px;border-radius:10px"><p style="margin:0 0 4px;font-size:12px;color:var(--muted)">Owner</p><p style="margin:0;color:var(--text)">Punit Kundu</p></div><div style="border:1px solid var(--card-b);padding:14px;border-radius:10px"><p style="margin:0 0 4px;font-size:12px;color:var(--muted)">Email</p><p style="margin:0;color:var(--text)">kundupunit927@gmail.com</p></div><div style="border:1px solid var(--card-b);padding:14px;border-radius:10px"><p style="margin:0 0 4px;font-size:12px;color:var(--muted)">Portfolio</p><a href="https://punit-kundu.vercel.app" target="_blank" style="color:var(--accent)">punit-kundu.vercel.app</a></div></div></div></div>';
 }
 function renderList(){
-  const c = T[cur], q = $('q').value.trim().toLowerCase();
+  const vc = $('view-container');
+  const listEl = $('list');
+  if(!listEl) return;
+  const c = T[cur], gs = $('globalSearch'), q = gs ? gs.value.trim().toLowerCase() : '';
   const view = rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
-  if(!view.length){ $('list').innerHTML = rows.length ? `<div class="empty"><b>No matches</b>Try a different search.</div>` : `<div class="empty"><b>No ${c.label.toLowerCase()} yet</b>${c.readonly ? 'Messages will show up here.' : 'Use the button above to add your first ' + c.one + '.'}</div>`; return; }
-  $('list').innerHTML = view.map(r => {
-    const lead = cur==='messages' ? (r.is_read===false ? '<span class="dot" style="background:var(--red)"></span>' : '<span class="dot" style="background:var(--ln)"></span>') : (r.image_url || r.cover_url) ? `<img class="th" src="${esc(r.image_url || r.cover_url)}" alt="">` : (cur==='skills' ? `<span class="dot" style="background:${esc(r.color||'#888')}"></span>` : '');
+  if(!view.length){ listEl.innerHTML = rows.length ? `<div class="empty-state"><h3>No matches</h3><p>Try a different search.</p></div>` : `<div class="empty-state"><h3>No ${c.label.toLowerCase()} yet</h3><p>${c.readonly ? 'Messages will show up here.' : 'Use the button above to add your first ' + c.one + '.'}</p></div>`; return; }
+  listEl.innerHTML = `<table class="table"><thead><tr><th style="width:60px"></th><th>${c.title.charAt(0).toUpperCase()+c.title.slice(1)}</th><th>${c.sub.charAt(0).toUpperCase()+c.sub.slice(1)}</th>${c.badge ? `<th style="width:110px">${c.badge.charAt(0).toUpperCase()+c.badge.slice(1)}</th>` : ''}<th style="width:110px">Status</th><th style="width:140px">Actions</th></tr></thead><tbody>${view.map(r => {
+    const lead = cur==='messages' ? (r.is_read===false ? `<span class="dot" style="background:var(--bad)"></span>` : `<span class="dot" style="background:var(--card-b)"></span>`) : (r.image_url || r.cover_url) ? `<img class="avatar-sm" src="${esc(r.image_url || r.cover_url)}" alt="">` : (cur==='skills' ? `<span class="dot" style="background:${esc(r.color||'#888')}"></span>` : '');
     const sub = cur==='skills' ? (GROUP[r.category] || r.category) : r[c.sub];
-    return `<div class="row">${lead}<div class="rm"><b>${esc(r[c.title])}</b><span>${esc(sub)}</span></div>${cur==='blog_posts' ? (()=>{const s=r.status||(r.published?'published':'draft');const l={draft:'Draft',scheduled:'Scheduled',published:'Published'}[s]||s;const st=s==='published'?'':'color:var(--mu);border-color:var(--ln);background:none';return `<span class="bd" style="${st}">${esc(l)}</span>`;})() : (c.badge && r[c.badge] ? `<span class="bd">${esc(r[c.badge])}</span>` : '')}
-    <div class="ra">${(cur==='blog_posts' && r.published) ? `<a class="ic" href="/blog/${esc(r.slug)}" target="_blank" rel="noopener" aria-label="View post">${EYE}</a>` : ''}${c.view ? `<button class="ic" data-v="${r.id}" aria-label="Open">${EYE}</button>` : ''}${c.readonly ? '' : `<button class="ic" data-e="${r.id}" aria-label="Edit">${PEN}</button>`}${c.single ? '' : `<button class="ic d" data-d="${r.id}" aria-label="Delete">${BIN}</button>`}</div></div>`;
-  }).join('');
-  $('list').querySelectorAll('[data-v]').forEach(b => b.onclick = () => viewMsg(rows.find(r => r.id === b.dataset.v)));
-  $('list').querySelectorAll('[data-e]').forEach(b => {
+    const st = r.status||(r.published?'published':'draft');
+    const l={draft:'Draft',scheduled:'Scheduled',published:'Published'}[st]||st;
+    const badgeClass = st==='published'?'badge-published':st==='scheduled'?'badge-scheduled':'badge-draft';
+    return `<tr><td>${lead}</td><td><div class="rm" style="min-width:0"><b style="display:block">${esc(r[c.title])}</b><span style="font-size:12px;color:var(--muted)">${esc(sub)}</span></div></td>${c.badge ? `<td><span class="badge badge-draft">${esc(r[c.badge])}</span></td>` : ''}<td><span class="badge ${badgeClass}">${esc(l)}</span></td><td><div class="actions">${(cur==='blog_posts' && r.published) ? `<a class="btn-icon btn-ghost" href="/blog/${esc(r.slug)}" target="_blank" rel="noopener" style="color:var(--text)">${EYE}</a>` : ''}${c.view ? `<button class="btn-icon btn-ghost" data-v="${r.id}" style="background:none;border:none;color:var(--text)">${EYE}</button>` : ''}${c.readonly ? '' : `<button class="btn-icon btn-ghost" data-e="${r.id}" style="background:none;border:none;color:var(--text)">${PEN}</button>`}${c.single ? '' : `<button class="btn-icon btn-ghost dng" data-d="${r.id}" style="background:none;border:none;color:var(--bad)">${BIN}</button>`}</div></td></tr>`;
+  }).join('')}</tbody></table>`;
+  listEl.querySelectorAll('[data-e]').forEach(b => {
     if(cur === 'blog_posts'){ b.onclick = () => window.openBlogEditor('edit', b.dataset.e); }
     else { b.onclick = () => openForm(rows.find(r => r.id === b.dataset.e)); }
   });
-  $('list').querySelectorAll('[data-d]').forEach(b => b.onclick = () => del(rows.find(r => r.id === b.dataset.d)));
+  listEl.querySelectorAll('[data-d]').forEach(b => b.onclick = () => del(rows.find(r => r.id === b.dataset.d)));
 }
-$('q').oninput = renderList;
 
+function dash(){
+  const dashEl = $('dash');
+  if(!dashEl) return;
+  dashEl.innerHTML = '<div class="empty-state"><h3>Loading...</h3></div>';
+  let p = { data: null }, s = { data: [] }, a = { data: [] }, m = { count: 0 };
+  try{ p = await_sb('profiles').select('*').limit(1); }catch(e){}
+  try{ s = await_sb('skills').select('category'); }catch(e){}
+  try{ a = await_sb('awards').select('title,level').order('display_order').limit(3); }catch(e){}
+  try{ m = await_sb('messages').select('*',{count:'exact',head:true}).eq('is_read',false); }catch(e){}
+  // Supabase async wrapper - use real async
+  Promise.all([
+    sb.from('profiles').select('*').limit(1),
+    sb.from('skills').select('category'),
+    sb.from('awards').select('title,level').order('display_order').limit(3),
+    sb.from('messages').select('*',{count:'exact',head:true}).eq('is_read',false)
+  ]).then(([pr, sk, aw, ms]) => {
+    p = pr; s = sk; a = aw; m = ms;
+    const prof = (p.data && p.data[0]) || {}, F = ['name','from_location','role','company','program','institution','interests','email','resume_url','linkedin_url','youtube_url','instagram_url'];
+    const filled = F.filter(k => String(prof[k] ?? '').trim()).length, pct = Math.round(filled / F.length * 100);
+    const items = [['Blog posts',cnt.blog_posts,'#dbb96b'],['Projects',cnt.projects,'#ef5a50'],['Services',cnt.services,'#8fd0ff'],['Experience',cnt.experience,'#5fd39a'],['Awards',cnt.awards,'#ffd36b'],['Skills',cnt.skills,'#dfe6f2']], mx = Math.max(1, ...items.map(i => i[1] || 0));
+    const gs = Object.keys(GROUP).map(g => [g, (s.data || []).filter(x => x.category === g).length]), gm = Math.max(1, ...gs.map(x => x[1]));
+    const lv = ['#ef5a50','#dbb96b','#5fd39a'];
+    const C = 2 * Math.PI * 40;
+    dashEl.innerHTML = `
+    <div class="stat-card">
+      <div class="stat-head"><span class="stat-label">Profile completeness</span><div class="stat-icon">&#128100;</div></div>
+      <div class="stat-value">${pct}%</div>
+      <div class="stat-desc">${filled} of ${F.length} details filled in</div>
+      <div style="width:100px;height:100px;position:relative;margin:10px auto 0"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#12301f" stroke-width="8"/><circle cx="50" cy="50" r="40" fill="none" stroke="#ef5a50" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C*pct/100} ${C}"/></svg></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-head"><span class="stat-label">Content on site</span><div class="stat-icon">&#128197;</div></div>
+      <div class="stat-value">${items.map(i=>i[1]||0).reduce((a,b)=>a+b,0)}</div>
+      <div class="stat-desc">Total entries across all sections</div>
+      <div style="margin-top:12px">${items.map(i => `<div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px"><span style="color:var(--muted)">${i[0]}</span><b>${i[1] ?? 0}</b></div><div style="height:6px;background:#06140c;border-radius:3px;overflow:hidden"><div style="height:100%;width:${(i[1]||0)/mx*100}%;background:${i[2]}"></div></div>`).join('')}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-head"><span class="stat-label">Messages</span><div class="stat-icon">&#128231;</div></div>
+      <div class="stat-value">${cnt.messages ?? 0}</div>
+      <div class="stat-desc">${m.count || 0} unread</div>
+      <div style="margin-top:12px"><button class="btn btn-sm" data-q="messages">Open messages</button></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-head"><span class="stat-label">Skills by group</span><div class="stat-icon">&#128187;</div></div>
+      <div class="stat-value">${cnt.skills ?? 0}</div>
+      <div class="stat-desc">Skills in the cloud</div>
+      <div style="margin-top:10px"><div style="display:flex;gap:12px;height:100px;align-items:flex-end">${gs.map(x => `<div style="flex:1;min-width:40px;background:${GCOL[x[0]]};height:${x[1]/gm*100}%"></div>`).join('')}</div><div style="display:flex;gap:12px;font-size:10px;color:var(--muted);margin-top:6px">${gs.map(x => `<span style="flex:1;text-align:center">${esc(GROUP[x[0]].split(' ')[0])}</span>`).join('')}</div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-head"><span class="stat-label">Quick actions</span><div class="stat-icon">&#128189;</div></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+        ${[['blog_posts','Write a blog post','#ef5a50'],['projects','Add a project','#dbb96b'],['awards','Add an award','#5fd39a'],['skills','Add a skill','#8fd0ff']].map(x => `<button class="btn btn-sm" style="text-align:left;background:rgba(255,255,255,.03);border-color:var(--card-b);color:var(--text)" data-q="${x[0]}">${x[1]}</button>`).join('')}
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-head"><span class="stat-label">Latest awards</span><div class="stat-icon">&#127942;</div></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+        <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
+          ${(a.data || []).map((x,i) => `<li style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--card-b)"><div style="min-width:0"><b style="display:block;font-size:13px;color:var(--text)">${esc(x.title)}</b><em style="font-style:normal;font-size:11.5px;color:var(--muted)">${esc(x.level)}</em></div><span style="font-size:11px;font-weight:600;color:${lv[i%3]};border:1px solid ${lv[i%3]};border-radius:99px;padding:1px 8px">${esc(x.level)}</span></li>`).join('') || '<li style="color:var(--muted)">No awards yet.</li>'}
+        </ul>
+      </div>
+    </div>
+    `;
+    dashEl.querySelectorAll('[data-q]').forEach(b => b.onclick = async () => { await go(b.dataset.q); if(!b.dataset.n) openForm(null); });
+  });
+}
 function md(src){
   var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
   var safe=function(u){return /^(https?:\/\/|\/|#|mailto:)/i.test(u)?u.replace(/"/g,'%22'):'#'};
-  var inl=function(s){return esc(s)
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,function(m,a,u){return '<img src="'+safe(u)+'" alt="'+a+'" loading="lazy">'})
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,function(m,t,u){return '<a href="'+safe(u)+'" target="_blank" rel="noopener">'+t+'</a>'})
-    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>')
-    .replace(/`([^`]+)`/g,'<code>$1</code>')};
+  var inl=function(s){return esc(s).replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,function(m,a,u){return '<img src="'+safe(u)+'" alt="'+a+'" loading="lazy">'}).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,function(m,t,u){return '<a href="'+safe(u)+'" target="_blank" rel="noopener">'+t+'</a>'}).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>').replace(/`([^`]+)`/g,'<code>$1</code>')};
   var ids={},hid=function(t){var s=String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'section';if(ids[s]){ids[s]++;s+='-'+ids[s]}else ids[s]=1;return s};
   var L=String(src||'').replace(/\r/g,'').split('\n'),o='',i=0,r;
   var blk=function(l){return /^(#{1,4}\s|>|```|\s*[-*]\s+|\s*\d+\.\s+|(-{3,}|\*{3,})\s*$)/.test(l)};
-  while(i<L.length){
-    var l=L[i];
-    if(!l.trim()){i++;continue}
-    if(/^```/.test(l)){var b=[];i++;while(i<L.length&&!/^```/.test(L[i]))b.push(L[i++]);i++;o+='<pre><code>'+esc(b.join('\n'))+'</code></pre>';continue}
-    if((r=l.match(/^(#{1,4})\s+(.*)$/))){var n=Math.min(r[1].length+1,4);o+='<h'+n+' id="'+hid(r[2])+'">'+inl(r[2])+'</h'+n+'>';i++;continue}
-    if(/^(-{3,}|\*{3,})\s*$/.test(l)){o+='<hr>';i++;continue}
-    if(/^>/.test(l)){var q=[];while(i<L.length&&/^>/.test(L[i]))q.push(L[i++].replace(/^>\s?/,''));o+='<blockquote><p>'+inl(q.join(' '))+'</p></blockquote>';continue}
-    if(/^\s*[-*]\s+/.test(l)){o+='<ul>';while(i<L.length&&/^\s*[-*]\s+/.test(L[i]))o+='<li>'+inl(L[i++].replace(/^\s*[-*]\s+/,''))+'</li>';o+='</ul>';continue}
-    if(/^\s*\d+\.\s+/.test(l)){o+='<ol>';while(i<L.length&&/^\s*\d+\.\s+/.test(L[i]))o+='<li>'+inl(L[i++].replace(/^\s*\d+\.\s+/,''))+'</li>';o+='</ol>';continue}
-    var p=[];while(i<L.length&&L[i].trim()&&!blk(L[i]))p.push(L[i++]);
-    if(!p.length){p.push(L[i++])}
-    o+='<p>'+inl(p.join(' '))+'</p>';
-  }
-  return o;
-}
-
-const slugify = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80);
-const toLocal = iso => { const d = iso ? new Date(iso) : new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,16); };
-function wrapSel(ta, a, b, ph){
-  const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s,e) || ph;
-  ta.setRangeText(a + sel + b, s, e, 'end'); ta.focus(); ta.dispatchEvent(new Event('input'));
-}
-function lineSel(ta, pre){
-  const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s,e) || 'Text';
-  ta.setRangeText(sel.split('\n').map(l => pre + l).join('\n'), s, e, 'end'); ta.focus();
-}
-async function callAI(body){
-  if(!sb || !sb.functions){
-    throw new Error('Supabase client not initialized. AI backend not reachable.');
-  }
-  const { data, error } = await sb.functions.invoke('ai-writer', { body: { ...body, action: body.action || body.mode } });
-  if(error){
-    let m = error.message;
-    if(m && m.includes('fetch')) m = 'AI backend not reachable. Check your network and Supabase configuration.';
-    if(m && (m.includes('401') || m.includes('403'))) m = 'AI backend rejected the request. Sign in again.';
-    if(m && m.includes('GEMINI_API_KEY')) m = 'AI key missing: add GEMINI_API_KEY to Supabase Edge Function secrets.';
-    try{ const j = await error.context.json(); m = j.error || m; }catch(e){}
-    throw new Error(m);
-  }
-  if(data && data.error) throw new Error(data.error);
-  return data;
-}
-function seoCheck(){
-  const g = id => ($('f_'+id) ? $('f_'+id).value : '');
-  const title = g('title'), st = g('seo_title') || title, md_ = g('meta_description'), kw = g('focus_keyword').trim().toLowerCase(), body = g('content'), slug = g('slug');
-  const words = body.trim() ? body.trim().split(/\s+/).length : 0, heads = (body.match(/^#{1,2}\s+.+$/gm) || []).length;
-  const first = body.split(/\s+/).slice(0,120).join(' ').toLowerCase(), headText = (body.match(/^#{1,3}\s+.+$/gm) || []).join(' ').toLowerCase();
-  const imgs = body.match(/!\[[^\]]*\]\([^)]*\)/g) || [];
-  const C = [
-    [st.length >= 30 && st.length <= 60, 'SEO title is 30 to 60 characters (now ' + st.length + ')'],
-    [md_.length >= 120 && md_.length <= 160, 'Meta description is 120 to 160 characters (now ' + md_.length + ')'],
-    [!!g('excerpt').trim(), 'Short summary is written'],
-    [!!slug && slug.length <= 60, 'URL slug is set and not too long'],
-    [words >= 600, 'Article has at least 600 words (now ' + words + ')'],
-    [heads >= 3, 'At least 3 section headings (now ' + heads + ')'],
-    [!!g('cover_url').trim(), 'Cover image is added'],
-    [/\]\((https?:\/\/|\/)/.test(body.replace(/!\[[^\]]*\]\([^)]*\)/g,'')), 'Article has at least one link'],
-    [!!g('tags').trim(), 'Tags are added'],
-    [!/\[Add your/i.test(body), 'No [Add your ...] placeholders left in the text']
-  ];
-  if(imgs.length) C.push([imgs.every(i => !/^!\[\]/.test(i)), 'Every image inside the article has a description (alt text)']);
-  if(kw){ C.push([st.toLowerCase().includes(kw), 'Focus keyword is in the SEO title'], [md_.toLowerCase().includes(kw), 'Focus keyword is in the meta description'], [first.includes(kw), 'Focus keyword is in the first paragraph'], [headText.includes(kw), 'Focus keyword is in a heading']); }
-  else C.push([false, 'Add a focus keyword']);
-  const n = C.filter(x => x[0]).length, score = Math.round(n / C.length * 100), col = score >= 80 ? '#5fd39a' : score >= 50 ? '#dbb96b' : '#ef5a50';
-  const el = $('seochk'); if(!el) return;
-  el.innerHTML = `<div class="seoc"><h5>SEO score: ${score}/100</h5><div class="sbar"><i style="width:${score}%;background:${col}"></i></div><ul>${C.map(x => `<li class="${x[0] ? 'ok' : ''}">${esc(x[1])}</li>`).join('')}</ul></div>`;
+  while(i<L.length){var l=L[i];if(!l.trim()){i++;continue}if(/^```/.test(l)){var b=[];i++;while(i<L.length&&!/^```/.test(L[i]))b.push(L[i++]);i++;o+='<pre><code>'+esc(b.join('\n'))+'</code></pre>';continue}if((r=l.match(/^(#{1,4})\s+(.*)$/))){var n=Math.min(r[1].length+1,4);o+='<h'+n+' id="'+hid(r[2])+'">'+inl(r[2])+'</h'+n+'>';i++;continue}if(/^(-{3,}|\*{3,})\s*$/.test(l)){o+='<hr>';i++;continue}if(/^>/.test(l)){var q=[];while(i<L.length&&/^>/.test(L[i]))q.push(L[i++].replace(/^>\s?/,''));o+='<blockquote><p>'+inl(q.join(' '))+'</p></blockquote>';continue}if(/^\s*[-*]\s+/.test(l)){o+='<ul>';while(i<L.length&&/^\s*[-*]\s+/.test(L[i]))o+='<li>'+inl(L[i++].replace(/^\s*[-*]\s+/,''))+'</li>';o+='</ul>';continue}if(/^\s*\d+\.\s+/.test(l)){o+='<ol>';while(i<L.length&&/^\s*\d+\.\s+/.test(L[i]))o+='<li>'+inl(L[i++].replace(/^\s*\d+\.\s+/,''))+'</li>';o+='</ol>';continue}var p=[];while(i<L.length&&L[i].trim()&&!blk(L[i]))p.push(L[i++]);if(!p.length)p.push(L[i++]);o+='<p>'+inl(p.join(' '))+'</p>'}return o;
 }
 function closeEditorIfOpen(){
-  const ed = document.getElementById('editor');
-  if(ed && !ed.hidden){ ed.hidden = true; }
-  const listEl = document.getElementById('list');
-  if(listEl) listEl.hidden = false;
+  const ed = document.getElementById('editor'); if(ed && !ed.hidden){ ed.hidden = true; }
 }
 function openForm(row){
-  $('fields').oninput = null; editing = row || null; const c = T[cur]; $('dr').classList.toggle('wide', !!c.wide); $('save').hidden = false; $('cancel').textContent = 'Cancel';
+  $('fields').oninput = null; editing = row || null; const c = T[cur]; $('save').hidden = false; $('cancel').textContent = 'Cancel';
   $('dt').textContent = (row ? 'Edit ' : 'New ') + c.one;
   $('fields').innerHTML = c.f.map(([k,l,t,x]) => {
     let v = row ? (row[k] ?? '') : ''; if(k === 'published') v = String(!!(row && row.published)); if(t === 'datetime') v = toLocal(row ? row.published_at : null);
-    const hint = (t==='number'||t==='text') && x ? `<div class="hint">${esc(x)}</div>` : '';
-    if(t === 'textarea') return `<label for="f_${k}">${l}</label><textarea class="in" id="f_${k}">${esc(v)}</textarea>`;
-    if(t === 'select') return `<label for="f_${k}">${l}</label><select class="in" id="f_${k}">${x.map(o => `<option value="${o[0]}" ${o[0]===v?'selected':''}>${o[1]}</option>`).join('')}</select>`;
-    if(t === 'image') return `<label>${l}</label><img class="pv" id="pv_${k}" src="${esc(v)}" alt="" ${v?'':'hidden'}><input class="in" type="file" id="up_${k}" accept="image/*" style="margin-bottom:8px"><input class="in" id="f_${k}" value="${esc(v)}" placeholder="Or paste an image URL">`;
-    if(t === 'datetime') return `<label for="f_${k}">${l}</label><input class="in" id="f_${k}" type="datetime-local" value="${esc(v)}">`;
-    if(t === 'markdown') return `<label>${l}</label><div class="tbar"><button type="button" data-m="h2">Heading</button><button type="button" data-m="h3">Subheading</button><button type="button" data-m="b"><b>B</b></button><button type="button" data-m="i"><i>I</i></button><button type="button" data-m="link">Link</button><button type="button" data-m="ul">List</button><button type="button" data-m="quote">Quote</button><button type="button" data-m="img">Image</button><span class="sp"></span><button type="button" id="mdtog">Preview</button><input type="file" id="mdimg" accept="image/*" hidden></div><textarea class="in mdt" id="f_${k}">${esc(v)}</textarea><div class="pvw" id="mdpv" hidden></div><div class="hint" style="margin-top:-6px">Tip: type # for a big heading, ** around words for bold. Use the buttons above for the rest.</div>`;
-    if(t === 'pdf') return `<label>${l}</label><input class="in" type="file" id="up_${k}" accept="application/pdf" style="margin-bottom:8px"><input class="in" id="f_${k}" value="${esc(v)}" placeholder="Upload a PDF or paste its link">`;
-    return `<label for="f_${k}">${l}</label><input class="in" id="f_${k}" type="${t==='number'?'number':'text'}" value="${esc(v)}" ${hint?'style="margin-bottom:6px"':''}>${hint}`;
+    const hint = (t==='number'||t==='text') && x ? `<div class="field-hint">${esc(x)}</div>` : '';
+    if(t === 'textarea') return `<div class="field"><label for="f_${k}">${l}</label><textarea class="in" id="f_${k}">${esc(v)}</textarea>${hint}</div>`;
+    if(t === 'select') return `<div class="field"><label for="f_${k}">${l}</label><select class="in" id="f_${k}">${x.map(o => `<option value="${o[0]}" ${o[0]===v?'selected':''}>${o[1]}</option>`).join('')}</select>${hint}</div>`;
+    if(t === 'image') return `<div class="field"><label>${l}</label><img class="pv" id="pv_${k}" src="${esc(v)}" alt="" ${v?'':'hidden'}> <input class="in" type="file" id="up_${k}" accept="image/*" style="margin-top:8px"> <input class="in" id="f_${k}" value="${esc(v)}" placeholder="Or paste an image URL">${hint}</div>`;
+    if(t === 'datetime') return `<div class="field"><label for="f_${k}">${l}</label><input class="in" id="f_${k}" type="datetime-local" value="${esc(v)}">${hint}</div>`;
+    if(t === 'markdown') return `<div class="field"><label>${l}</label><div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" data-m="h2">Heading</button><button type="button" data-m="h3">Subheading</button><button type="button" data-m="b"><b>B</b></button><button type="button" data-m="i"><i>I</i></button><button type="button" data-m="link">Link</button><button type="button" data-m="ul">List</button><button type="button" data-m="quote">Quote</button><button type="button" data-m="img">Image</button><input type="file" id="mdimg" accept="image/*" hidden></div><textarea class="in mdt" id="f_${k}">${esc(v)}</textarea><div class="field-hint" style="margin-top:-6px">Tip: type # for a big heading, ** around words for bold.</div></div>`;
+    if(t === 'pdf') return `<div class="field"><label>${l}</label><input class="in" type="file" id="up_${k}" accept="application/pdf" style="margin-bottom:8px"> <input class="in" id="f_${k}" value="${esc(v)}" placeholder="Upload a PDF or paste its link"></div>`;
+    return `<div class="field"><label for="f_${k}">${l}</label><input class="in" type="${t==='number'?'number':'text'}" value="${esc(v)}">${hint}</div>`;
   }).join('');
   c.f.filter(x => x[2] === 'image' || x[2] === 'pdf').forEach(([k]) => {
     $('up_'+k).onchange = async e => {
@@ -655,23 +505,18 @@ function openForm(row){
       const { error } = await sb.storage.from('portfolio').upload(path, file);
       if(error){ toast('Upload failed: ' + error.message, true); return; }
       const url = sb.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
-      $('f_'+k).value = url; if($('pv_'+k)){ $('pv_'+k).src = url; $('pv_'+k).hidden = false; } toast('File uploaded. Now press Save changes.');
+      $('f_'+k).value = url; if($('pv_'+k)){ $('pv_'+k).src = url; $('pv_'+k).hidden = false; } toast('File uploaded.');
     };
   });
   $('ov').classList.add('open'); $('dr').classList.add('open');
-  const first = $('fields').querySelector('input:not([type=file]),textarea,select'); if(first) setTimeout(() => first.focus(), 250);
+  const first = $('fields').querySelector('input:not([type=file]),textarea,select'); if(first) setTimeout(() => first.focus(), 200);
 }
 async function viewMsg(r){
   $('dt').textContent = 'Message'; $('save').hidden = true; $('cancel').textContent = 'Close';
-  $('fields').innerHTML = `<label>From</label><p style="margin:0 0 16px">${esc(r.name)} · <a href="mailto:${esc(r.email)}" style="color:var(--gold)">${esc(r.email)}</a></p>
-    <label>Received</label><p style="margin:0 0 16px">${esc(new Date(r.created_at).toLocaleString())}</p>
-    <label>Message</label><p style="white-space:pre-wrap;margin:0 0 16px">${esc(r.message)}</p>
-    <label>Your Reply</label><textarea id="replyBox" rows="4" style="width:100%;background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:10px 12px;color:var(--tx);font:inherit;margin-bottom:12px;resize:vertical" placeholder="Type your reply..."></textarea>
-    <div style="display:flex;gap:8px"><button class="btn pri" id="sendReplyBtn">Send Reply</button><button class="btn" id="cancelReplyBtn">Cancel</button></div>`;
+  $('fields').innerHTML = `<div class="field"><label>From</label><p style="margin:0 0 8px">${esc(r.name)} · <a href="mailto:${esc(r.email)}" style="color:var(--accent)">${esc(r.email)}</a></p><label>Received</label><p style="margin:0 0 8px">${esc(new Date(r.created_at).toLocaleString())}</p><label>Message</label><p style="white-space:pre-wrap;margin:0 0 12px;color:var(--muted)">${esc(r.message)}</p><label>Your Reply</label><textarea id="replyBox" rows="4" class="in" placeholder="Type your reply..."></textarea></div><div style="display:flex;gap:8px"><button class="btn pri" id="sendReplyBtn">Send Reply</button><button class="btn" id="cancelReplyBtn">Cancel</button></div>`;
   $('ov').classList.add('open'); $('dr').classList.add('open');
   $('sendReplyBtn').onclick = async () => {
-    const body = $('replyBox').value.trim();
-    if(!body){ toast('Please write a reply', true); return; }
+    const body = $('replyBox').value.trim(); if(!body){ toast('Please write a reply', true); return; }
     $('sendReplyBtn').disabled = true; $('sendReplyBtn').textContent = 'Sending...';
     const { error } = await sb.functions.invoke('send-reply', { body: { to: r.email, subject: 'Re: your message from Punit Kundu', text: body } });
     $('sendReplyBtn').disabled = false; $('sendReplyBtn').textContent = 'Send Reply';
@@ -714,300 +559,90 @@ $('dyes').onclick = async () => {
   if(error){ toast('Could not delete: ' + error.message, true); return; }
   toast('Deleted'); go(cur);
 };
-/* ==================== AUTO BLOG (mockup-matched, dark green + gold) ==================== */
+
+/* ==================== AUTO BLOG ==================== */
 const AB_BUCKET = 'portfolio';
 const AB_CATEGORIES = ['Cricket','Fitness','Digital Marketing','Organic Food','AI Tools','Personal','Other'];
-
-let abSettings = null;
-let abTopics = [];
-let abRuns = [];
-let abPosts = [];
-let abSaving = false;
-
-function abToast(msg, type='ok'){
-  const t = $('toast'); if(!t) return;
-  t.textContent = msg;
-  t.className = 'toast show ' + (type==='err' ? 'err' : 'ok');
-  clearTimeout(t._t);
-  t._t = setTimeout(()=>{ t.className='toast'; }, 2600);
-}
-function abSetBtnLoading(btn, loading, label){
-  if(!btn) return;
-  if(!btn.dataset.label) btn.dataset.label = label || btn.textContent;
-  btn.disabled = !!loading;
-  btn.textContent = loading ? 'Please wait...' : (label || btn.dataset.label);
-}
-function abTodayIST(){
-  // YYYY-MM-DD in Asia/Kolkata
-  const d = new Date();
-  const ist = new Date(d.toLocaleString('en-US', {timeZone:'Asia/Kolkata'}));
-  const pad=n=>String(n).padStart(2,'0');
-  return ist.getFullYear()+'-'+pad(ist.getMonth()+1)+'-'+pad(ist.getDate());
-}
-function abNowISTTime(){
-  const d = new Date();
-  const ist = new Date(d.toLocaleString('en-US', {timeZone:'Asia/Kolkata'}));
-  const pad=n=>String(n).padStart(2,'0');
-  return pad(ist.getHours())+':'+pad(ist.getMinutes());
-}
-function abFormatISTDate(iso){
-  if(!iso) return '';
-  try{
-    const d = new Date(iso);
-    return d.toLocaleString('en-IN', {timeZone:'Asia/Kolkata', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:true}) + ' IST';
-  }catch(e){ return iso; }
-}
-function abFormatISTShort(iso){
-  if(!iso) return '—';
-  try{
-    const d = new Date(iso);
-    return d.toLocaleString('en-IN', {timeZone:'Asia/Kolkata', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', hour12:true});
-  }catch(e){ return iso; }
-}
-function abAgo(iso){
-  if(!iso) return '';
-  const ms = Date.now() - new Date(iso).getTime();
-  const s = Math.floor(ms/1000); if(s<60) return 'just now';
-  const m = Math.floor(s/60); if(m<60) return m+'m ago';
-  const h = Math.floor(m/60); if(h<24) return h+'h ago';
-  const d = Math.floor(h/24); return d+'d ago';
-}
-function abScheduleLabel(topic){
-  if(!topic.schedule_date) return {text:'Not scheduled', past:false};
-  const date = topic.schedule_date;
-  const time = topic.schedule_time || (abSettings?.default_publish_time || '09:00');
-  // build a Date in IST for comparison
-  const dtStr = date + 'T' + time + ':00+05:30';
-  const dt = new Date(dtStr);
-  const now = new Date();
-  const text = dt.toLocaleString('en-IN', {timeZone:'Asia/Kolkata', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:true}) + ' IST';
-  return {text, past: dt < now};
-}
+let abSettings = null; let abTopics = []; let abRuns = []; let abPosts = [];
+function abSetBtnLoading(btn, loading, label){ if(!btn) return; if(!btn.dataset.label) btn.dataset.label = label || btn.textContent; btn.disabled = !!loading; btn.textContent = loading ? 'Please wait...' : (label || btn.dataset.label); }
+function abTodayIST(){ const d = new Date(); const ist = new Date(d.toLocaleString('en-US', {timeZone:'Asia/Kolkata'})); const pad=n=>String(n).padStart(2,'0'); return ist.getFullYear()+'-'+pad(ist.getMonth()+1)+'-'+pad(ist.getDate()); }
+function abNowISTTime(){ const d = new Date(); const ist = new Date(d.toLocaleString('en-US', {timeZone:'Asia/Kolkata'})); const pad=n=>String(n).padStart(2,'0'); return pad(ist.getHours())+':'+pad(ist.getMinutes()); }
+function abFormatISTShort(iso){ if(!iso) return '—'; try{ const d = new Date(iso); return d.toLocaleString('en-IN', {timeZone:'Asia/Kolkata', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', hour12:true}); }catch(e){ return iso; } }
+function abAgo(iso){ if(!iso) return ''; const ms = Date.now() - new Date(iso).getTime(); const s = Math.floor(ms/1000); if(s<60) return 'just now'; const m = Math.floor(s/60); if(m<60) return m+'m ago'; const h = Math.floor(m/60); if(h<24) return h+'h ago'; const d = Math.floor(h/24); return d+'d ago'; }
 function abEscape(s){ return String(s??'').replace(/[&<>"]/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
-
 async function loadAutoBlogData(){
   abSettings = null; abTopics = []; abRuns = []; abPosts = [];
-  try{
-    const r = await sb.from('auto_blog_settings').select('*').limit(1).maybeSingle();
-    if(!r.error) abSettings = r.data;
-  }catch(e){ console.warn('settings load', e); }
-  try{
-    const r = await sb.from('topic_queue').select('*').order('created_at',{ascending:false});
-    if(!r.error) abTopics = r.data || [];
-  }catch(e){ console.warn('topics load', e); }
-  try{
-    const r = await sb.from('auto_blog_run_log').select('*').order('created_at',{ascending:false}).limit(30);
-    if(!r.error) abRuns = r.data || [];
-  }catch(e){ console.warn('runs load', e); }
-  try{
-    const r = await sb.from('blog_posts').select('id,title,slug,status,category,tags,cover_url,cover_alt,created_at,published_at,updated_at,is_ai_generated,seo_score,focus_keyword,meta_description,excerpt').order('created_at',{ascending:false}).limit(60);
-    if(!r.error) abPosts = r.data || [];
-  }catch(e){ console.warn('posts load', e); }
+  try{ const r = await sb.from('auto_blog_settings').select('*').limit(1).maybeSingle(); if(!r.error) abSettings = r.data; }catch(e){ console.warn('settings load', e); }
+  try{ const r = await sb.from('topic_queue').select('*').order('created_at',{ascending:false}); if(!r.error) abTopics = r.data || []; }catch(e){ console.warn('topics load', e); }
+  try{ const r = await sb.from('auto_blog_run_log').select('*').order('run_at',{ascending:false}).limit(30); if(!r.error) abRuns = r.data || []; }catch(e){ console.warn('runs load', e); }
+  try{ const r = await sb.from('blog_posts').select('id,title,slug,status,category,tags,cover_url,cover_alt,created_at,published_at,updated_at,is_ai_generated,seo_score,focus_keyword,meta_description,excerpt').order('created_at',{ascending:false}).limit(60); if(!r.error) abPosts = r.data || []; }catch(e){ console.warn('posts load', e); }
 }
-
 async function renderAutoBlog(){
-  const list = $('list');
-  list.innerHTML = '<div class="m-page"><div class="m-card"><div class="m-empty">Loading Auto Blog...</div></div></div>';
-  await loadAutoBlogData();
-
-  const s = abSettings || {
-    enabled:false, mode:'draft', posts_per_week:3, publish_days:['Mon','Wed','Fri'],
-    publish_time:'09:00', timezone:'Asia/Kolkata', daily_cap:1, max_posts_per_day:1,
-    about_blog:"", default_category:'', default_target_reader:'Beginners and students',
-    default_language:'English', default_author:'Punit Kundu', default_publish_time:'09:00'
-  };
-  // defaults
-  if(!s.default_author) s.default_author = 'Punit Kundu';
-  if(!s.default_language) s.default_language = 'English';
-  if(!s.default_target_reader) s.default_target_reader = 'Beginners and students';
-  if(!s.default_publish_time) s.default_publish_time = s.publish_time || '09:00';
-  if(!s.about_blog) s.about_blog = "I'm Punit Kundu, a fast bowler from Haryana, founder of Kundu Naturals and an AI developer. This blog shares practical, beginner-friendly ideas on cricket and fast bowling training, digital marketing with AI, organic food and AI tools. Posts are researched with AI assistance and checked by me.";
-
+  const vc = $('view-container');
+  const s = abSettings || { enabled:false, mode:'draft', posts_per_week:3, publish_days:['Mon','Wed','Fri'], publish_time:'09:00', timezone:'Asia/Kolkata', daily_cap:1, about_blog:"", default_category:'', default_target_reader:'Beginners and students', default_language:'English', default_author:'Punit Kundu', default_publish_time:'09:00' };
+  if(!s.default_author) s.default_author = 'Punit Kundu'; if(!s.default_language) s.default_language = 'English'; if(!s.default_target_reader) s.default_target_reader = 'Beginners and students'; if(!s.default_publish_time) s.default_publish_time = s.publish_time || '09:00'; if(!s.about_blog) s.about_blog = "I'm Punit Kundu, a fast bowler from Haryana, founder of Kundu Naturals and an AI developer.";
   const on = !!s.enabled;
   const catOpts = (sel) => ['<option value="">No default (AI will pick)</option>', ...AB_CATEGORIES.map(c=>`<option value="${abEscape(c)}" ${sel===c?'selected':''}>${abEscape(c)}</option>`)].join('');
-  const catOptsTopic = (sel) => ['<option value="">Use default</option>', ...AB_CATEGORIES.map(c=>`<option value="${abEscape(c)}" ${sel===c?'selected':''}>${abEscape(c)}</option>`)].join('');
   const langOpts = (sel) => ['English','Hindi','Hinglish'].map(l=>`<option value="${l}" ${sel===l?'selected':''}>${l}</option>`).join('');
-
-  list.innerHTML = `
-  <div class="m-page" id="auto-blog-page">
-    <section class="m-two">
-      <div class="m-card">
-        <div class="m-ch">
-          <div>
-            <h2>About this blog</h2>
-            <p>Saved once. The AI receives this text for every post.</p>
-          </div>
-          <div class="m-sw">
-            <span class="m-pill ${on?'ok':''}" id="ab-status-pill">${on?'Active':'Inactive'}</span>
-            <div class="m-toggle ${on?'on':''}" id="ab-master-toggle" title="Auto Blog on/off" role="switch" aria-checked="${on}" tabindex="0" style="cursor:pointer"></div>
-          </div>
-        </div>
-        <textarea id="ab-about" rows="6" placeholder="Write a short, honest description of you and this blog...">${abEscape(s.about_blog||'')}</textarea>
-        <p class="m-help">Plain text. Keep it honest and short.</p>
-        <div class="m-row" style="justify-content:flex-end;margin-top:14px">
-          <button class="m-btn" id="ab-reset-about">Reset</button>
-          <button class="m-btn pri" id="ab-save-about">Save</button>
-        </div>
-      </div>
-
-      <div class="m-card m-stack">
-        <div>
-          <h2 style="font-size:17px;margin:0">Exact date and time per topic</h2>
-          <p class="m-help">Set a publish date and time on each topic. The automation publishes it when due.</p>
-        </div>
-        <div>
-          <label>Default category</label>
-          <select id="ab-default-category">${catOpts(s.default_category||'')}</select>
-          <p class="m-help">Used when a topic has no category.</p>
-        </div>
-        <div class="m-fgrid">
-          <div><label>Default target reader</label><input id="ab-default-target" value="${abEscape(s.default_target_reader||'Beginners and students')}" placeholder="e.g. Beginners and students"></div>
-          <div><label>Default language</label><select id="ab-default-lang">${langOpts(s.default_language||'English')}</select></div>
-          <div><label>Default author</label><input id="ab-default-author" value="${abEscape(s.default_author||'Punit Kundu')}" placeholder="Punit Kundu"></div>
-          <div><label>Default publish time (IST)</label><input id="ab-default-time" type="time" value="${abEscape(s.default_publish_time||'09:00')}"></div>
-        </div>
-        <div>
-          <label>Automation mode</label>
-          <select id="ab-mode">
-            <option value="draft" ${s.mode==='draft'?'selected':''}>Draft for approval (safe default)</option>
-            <option value="auto_publish" ${s.mode==='auto_publish'?'selected':''}>Auto-publish</option>
-          </select>
-          <p class="m-help" id="ab-mode-help">${s.mode==='auto_publish' ? 'Auto-publish only when all quality checks pass. Health, injury and diet topics are always saved as drafts.' : 'Agent creates complete drafts. You review and publish. Recommended.'}</p>
-        </div>
-        <button class="m-btn pri" id="ab-save-settings">Save settings</button>
-      </div>
-    </section>
-
-    <section class="m-card">
-      <div class="m-ch">
-        <div><h2>Topic queue</h2><p>Add topics. The automation publishes one due queued topic per run.</p></div>
-        <div class="m-row">
-          <button class="m-btn" id="ab-suggest">Suggest 10 topics with AI</button>
-          <button class="m-btn pri" id="ab-add-topic">Add topic</button>
-        </div>
-      </div>
-      <input id="ab-topic-input" placeholder="Example: How beginners can use AI to write better Instagram captions">
-      <div class="m-fgrid" style="margin-top:16px">
-        <div class="m-stack">
-          <div><label>Category</label><select id="ab-topic-cat">${catOptsTopic('')}</select></div>
-          <div><label>Publish date (IST)</label><input id="ab-topic-date" type="date"></div>
-          <div><label>Image URL <em>(optional, https)</em></label><input id="ab-topic-image" placeholder="https://"></div>
-        </div>
-        <div class="m-stack">
-          <div><label>Target reader <em>(optional)</em></label><input id="ab-topic-reader" placeholder="Overrides the default for this topic"></div>
-          <div><label>Publish time (IST)</label><input id="ab-topic-time" type="time"></div>
-          <div><label>Image alt text <em>(optional)</em></label><input id="ab-topic-alt" placeholder="Leave empty to let AI write it"></div>
-        </div>
-      </div>
-      <p class="m-help" style="margin-top:12px">To upload an image file (jpg/png/webp, max 2 MB), add the topic first, then use "Upload" on the topic row.</p>
-      <div class="m-tscroll" id="ab-topics-wrap"></div>
-    </section>
-
-    <section class="m-card">
-      <div class="m-ch">
-        <div><h2>Run log</h2><p>Latest automation runs.</p></div>
-        <div class="m-run-bar">
-          <span class="m-run-status" id="ab-run-status"></span>
-          <button class="m-btn pri" id="ab-run-now">Run agent now</button>
-        </div>
-      </div>
-      <div class="m-lscroll" id="ab-log-wrap"></div>
-    </section>
-
-    <section class="m-card">
-      <div class="m-ch">
-        <div><h2>Published posts</h2><p>Edit published, draft or archived posts. Changes go live on the public blog after save.</p></div>
-      </div>
-      <div class="m-filters">
-        <input id="ab-post-search" placeholder="Search title, slug, category, tag">
-        <select id="ab-post-status">
-          <option value="all">All statuses</option>
-          <option value="published">Published</option>
-          <option value="draft">Draft</option>
-          <option value="archived">Archived</option>
-        </select>
-        <label class="m-chk"><input type="checkbox" id="ab-post-missing">Only posts with missing fields</label>
-      </div>
-      <div class="m-grid" id="ab-posts-grid"></div>
-    </section>
-  </div>`;
-
+  vc.innerHTML = `
+<section class="two">
+<div class="card"><div class="ch"><div><h2>About this blog</h2><p>Saved once. The AI receives this text for every post.</p></div><div class="sw"><span class="pill ${on?'ok':''}">${on?'Active':'Inactive'}</span><div class="toggle" id="ab-master-toggle" title="Auto Blog on/off" role="switch" aria-checked="${on}" tabindex="0"></div></div></div>
+<textarea rows="6">${abEscape(s.about_blog||'')}</textarea>
+<p class="help">Plain text. Keep it honest and short.</p>
+<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="ab-reset-about">Reset</button><button class="btn pri" id="ab-save-about">Save</button></div></div>
+<div class="card stack">
+<div><h2 style="font-size:17px">Exact date and time per topic</h2><p class="help">Set a publish date and time on each topic. The automation publishes it when due.</p></div>
+<div><label>Default category</label><select id="ab-default-category">${catOpts(s.default_category||'')}</select><p class="help">Used when a topic has no category.</p></div>
+<div class="fgrid"><div><label>Default target reader</label><input id="ab-default-target" value="${abEscape(s.default_target_reader||'Beginners and students')}"></div><div><label>Default language</label><select id="ab-default-lang">${langOpts(s.default_language||'English')}</select></div><div><label>Default author</label><input id="ab-default-author" value="${abEscape(s.default_author||'Punit Kundu')}"></div><div><label>Default publish time (IST)</label><input type="time" id="ab-default-time" value="${abEscape(s.default_publish_time||'09:00')}"></div></div>
+<div><label>Automation mode</label><select id="ab-mode"><option value="draft" ${s.mode==='draft'?'selected':''}>Draft for approval (safe default)</option><option value="auto_publish" ${s.mode==='auto_publish'?'selected':''}>Auto-publish</option></select><p class="help">Auto-publish only when all quality checks pass. Health, injury and diet topics are always saved as drafts.</p></div>
+<button class="btn pri" id="ab-save-settings">Save settings</button></div>
+</section>
+<section class="card">
+<div class="ch"><div><h2>Topic queue</h2><p>Add topics. The automation publishes one due queued topic per run.</p></div><div class="row"><button class="btn" id="ab-suggest">Suggest 10 topics with AI</button><button class="btn pri" id="ab-add-topic">Add topic</button></div></div>
+<input id="ab-topic-input" placeholder="Example: How beginners can use AI to write better Instagram captions">
+<div class="fgrid" style="margin-top:16px">
+<div class="stack"><div><label>Category</label><select id="ab-topic-cat">${catOpts('')}</select></div><div><label>Publish date (IST)</label><input type="date" id="ab-topic-date"></div><div><label>Image URL <em>(optional, https)</em></label><input id="ab-topic-image" placeholder="https://"></div></div>
+<div class="stack"><div><label>Target reader <em>(optional)</em></label><input id="ab-topic-reader" placeholder="Overrides the default for this topic"></div><div><label>Publish time (IST)</label><input type="time" id="ab-topic-time"></div><div><label>Image alt text <em>(optional)</em></label><input id="ab-topic-alt" placeholder="Leave empty to let AI write it"></div></div>
+</div>
+<p class="help">To upload an image file (jpg/png/webp, max 2 MB), add the topic first, then use "Upload" on the topic row.</p>
+<div class="tscroll" id="ab-topics-wrap"></div>
+</section>
+<section class="card">
+<div class="ch"><div><h2>Run log</h2><p>Latest automation runs.</p></div><button class="btn pri" id="ab-run-now">Run agent now</button></div>
+<div class="lscroll" id="ab-log-wrap"></div>
+</section>
+<section class="card">
+<div class="ch"><div><h2>Published posts</h2><p>Edit published, draft or archived posts. Changes go live on the public blog after save.</p></div></div>
+<div class="filters"><input id="ab-post-search" placeholder="Search title, slug, category, tag"><select id="ab-post-status"><option>All statuses</option><option>Published</option><option>Draft</option><option>Archived</option></select><label class="chk"><input type="checkbox" id="ab-post-missing">Only posts with missing fields</label></div>
+<div class="grid" id="ab-posts-grid"></div>
+</section>
+`;
+  await loadAutoBlogData();
   bindAutoBlogEvents();
   renderTopicRows();
   renderRunLog();
   renderPostsGrid();
 }
-
 function renderTopicRows(){
-  const wrap = $('ab-topics-wrap');
-  if(!wrap) return;
-  if(!abTopics.length){
-    wrap.innerHTML = '<div class="m-empty"><b>No topics yet</b>Add one above or click "Suggest 10 topics with AI".</div>';
-    return;
-  }
-  const head = `<div class="m-thead"><span>Topic</span><span>Category</span><span>Schedule (IST)</span><span>Image</span><span>Status</span><span>Last check</span><span>Actions</span></div>`;
-  const rows = abTopics.map(t => {
-    const sched = abScheduleLabel(t);
+  const wrap = $('ab-topics-wrap'); if(!wrap) return;
+  if(!abTopics.length){ wrap.innerHTML = '<div class="empty">No topics yet. Add one above or click Suggest 10 topics with AI.</div>'; return; }
+  wrap.innerHTML = `<div class="thead"><span>Topic</span><span>Category</span><span>Schedule (IST)</span><span>Image</span><span>Status</span><span>Last check</span><span>Actions</span></div>${abTopics.map(t => {
     const status = t.status || 'queued';
-    const pillClass = status==='used' ? 'ok' : status==='skipped' ? 'warn' : 'info';
+    const pillClass = status==='used' ? 'badge-ok' : status==='skipped' ? 'badge-warn' : 'badge-info';
     const pillLabel = status==='used' ? 'Published' : status==='skipped' ? 'Skipped' : 'Queued';
-    const imgHtml = t.image_url
-      ? `<div class="m-thumb" style="background-image:url('${abEscape(t.image_url)}');background-size:cover;background-position:center"><span style="background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px">${abEscape((t.topic||'').slice(0,24))}</span></div>`
-      : `<div class="m-thumb none">No image (placeholder)</div>`;
-    const lastCheck = t.last_checked_at ? abFormatISTShort(t.last_checked_at) : (t.used_at ? abFormatISTShort(t.used_at) : '—');
-    const catVal = t.category || '';
-    return `
-    <div class="m-trow" data-topic-id="${t.id}">
-      <div>
-        <div class="m-ttl">${abEscape(t.topic||'')}</div>
-        <div class="m-meta">Focus keyword: ${abEscape(t.focus_keyword||'—')}<br>Added ${abAgo(t.created_at)}</div>
-        <label style="margin:8px 0 4px;font-size:12px">Target reader</label>
-        <div class="m-inl">
-          <input data-field="target_reader" value="${abEscape(t.target_reader||'')}" placeholder="Use default">
-          <button class="m-btn sm" data-action="save-reader">Save</button>
-        </div>
-      </div>
-      <div>
-        <select data-field="category">
-          ${catOptsTopic(catVal)}
-        </select>
-      </div>
-      <div class="m-sched">
-        <input type="date" data-field="schedule_date" value="${abEscape(t.schedule_date||'')}">
-        <input type="time" data-field="schedule_time" value="${abEscape(t.schedule_time||'')}">
-        <button class="m-btn sm" data-action="save-schedule">Save</button>
-        <div class="m-when">${abEscape(sched.text)}</div>
-        ${sched.past && status==='queued' ? '<div class="m-warn">Past time (IST)</div>' : ''}
-      </div>
-      <div class="m-imgcell">
-        ${imgHtml}
-        <div class="m-acts">
-          <label class="m-btn sm" style="margin:0;cursor:pointer">Upload<input type="file" accept="image/jpeg,image/png,image/webp" data-action="upload-image" style="display:none"></label>
-          ${t.image_url ? '<button class="m-btn sm" data-action="remove-image">Remove</button>' : ''}
-        </div>
-        <div class="m-inl" style="margin:0">
-          <input data-field="image_url" placeholder="https://" value="${abEscape(t.image_url && t.image_source==='url' ? t.image_url : (t.image_url||''))}">
-          <button class="m-btn sm" data-action="save-url">Save URL</button>
-        </div>
-        <div class="m-inl" style="margin:0">
-          <input data-field="image_alt" placeholder="Alt text (optional)" value="${abEscape(t.image_alt||'')}">
-          <button class="m-btn sm" data-action="save-alt">Save alt</button>
-        </div>
-      </div>
-      <div><span class="m-pill ${pillClass}">${pillLabel}</span></div>
-      <div class="m-meta" style="margin:0">${abEscape(lastCheck)}</div>
-      <div class="m-acts">
-        <button class="m-ib" data-action="run-topic" title="Run now">&#9654;</button>
-        <button class="m-ib" data-action="edit-topic" title="Edit">&#9998;</button>
-        <button class="m-ib" data-action="skip-topic" title="${status==='skipped'?'Unskip':'Skip'}">${status==='skipped'?'&#8634;':'&#10515;'}</button>
-        <button class="m-ib del" data-action="delete-topic" title="Delete">&#10005;</button>
-      </div>
-    </div>`;
-  }).join('');
-  wrap.innerHTML = head + rows;
+    return `<div class="trow" data-topic-id="${t.id}">
+<div><div class="ttl">${abEscape(t.topic||'')}</div><div class="meta">Focus keyword: ${abEscape(t.focus_keyword||'—')}<br>Added ${abAgo(t.created_at)}</div><label style="margin:8px 0 4px;font-size:12px">Target reader</label><div class="inl"><input placeholder="Use default" value="${abEscape(t.target_reader||'')}"><button class="btn sm" data-action="save-reader">Save</button></div></div>
+<div><select data-field="category">${catOptsTopic(t.category||'')}</select></div>
+<div class="sched"><input type="date" data-field="schedule_date" value="${abEscape(t.schedule_date||'')}"><input type="time" data-field="schedule_time" value="${abEscape(t.schedule_time||'')}"><button class="btn sm" data-action="save-schedule">Save</button><div class="when">${abEscape(t.schedule_date||'Not set')} ${abEscape(t.schedule_time||'')}</div></div>
+<div class="imgcell">${t.image_url ? `<div class="thumb" style="background-image:url('${abEscape(t.image_url)}');background-size:cover;background-position:center">${abEscape((t.topic||'').slice(0,24))}</div>` : `<div class="thumb none">No image (placeholder)</div>`}<div class="acts">${t.image_url ? '<button class="btn sm" data-action="remove-image">Remove</button>' : ''}<button class="btn sm" data-action="upload-image">Upload</button></div><div class="inl" style="margin:0"><input data-field="image_url" placeholder="https://" value="${abEscape(t.image_url||'')}"><button class="btn sm" data-action="save-url">Save URL</button></div><div class="inl" style="margin:0"><input data-field="image_alt" placeholder="Alt text (optional)" value="${abEscape(t.image_alt||'')}"><button class="btn sm" data-action="save-alt">Save alt</button></div></div>
+<div><span class="pill ${pillClass}">${esc(pillLabel)}</span></div>
+<div class="meta" style="margin:0">${t.last_checked_at ? abFormatISTShort(t.last_checked_at) : (t.used_at ? abFormatISTShort(t.used_at) : '—')}</div>
+<div class="acts"><button class="ib" data-action="run-topic" title="Run now">&#9654;</button><button class="ib" data-action="edit-topic" title="Edit">&#9998;</button><button class="ib" data-action="skip-topic" title="${status==='skipped'?'Unskip':'Skip'}">${status==='skipped'?'&#8634;':'&#10515;'}</button><button class="ib del" data-action="delete-topic" title="Delete">&#10005;</button></div>
+</div>`;
+  }).join('')}</div>`;
   bindTopicRowEvents();
 }
-
+function catOptsTopic(sel){ return ['<option value="">Use default</option>', ...AB_CATEGORIES.map(c=>`<option value="${abEscape(c)}" ${sel===c?'selected':''}>${abEscape(c)}</option>`)].join(''); }
 function bindTopicRowEvents(){
   document.querySelectorAll('[data-action="save-reader"]').forEach(btn=>{
     btn.onclick = async () => {
@@ -1016,9 +651,9 @@ function bindTopicRowEvents(){
       abSetBtnLoading(btn,true,'Saving...');
       const {error} = await sb.from('topic_queue').update({target_reader: val || null}).eq('id', id);
       abSetBtnLoading(btn,false,'Save');
-      if(error){ abToast('Save failed: '+error.message,'err'); return; }
+      if(error){ toast('Save failed: '+error.message, true); return; }
       const t = abTopics.find(x=>x.id===id); if(t) t.target_reader = val || null;
-      abToast('Target reader saved');
+      toast('Target reader saved');
     };
   });
   document.querySelectorAll('[data-field="category"]').forEach(sel=>{
@@ -1026,9 +661,9 @@ function bindTopicRowEvents(){
       const row = sel.closest('[data-topic-id]'); const id = row.dataset.topicId;
       const val = sel.value || null;
       const {error} = await sb.from('topic_queue').update({category: val}).eq('id', id);
-      if(error){ abToast('Category save failed: '+error.message,'err'); return; }
+      if(error){ toast('Category save failed: '+error.message, true); return; }
       const t = abTopics.find(x=>x.id===id); if(t) t.category = val;
-      abToast('Category saved');
+      toast('Category saved');
     };
   });
   document.querySelectorAll('[data-action="save-schedule"]').forEach(btn=>{
@@ -1039,9 +674,9 @@ function bindTopicRowEvents(){
       abSetBtnLoading(btn,true,'Saving...');
       const {error} = await sb.from('topic_queue').update({schedule_date: date, schedule_time: time}).eq('id', id);
       abSetBtnLoading(btn,false,'Save');
-      if(error){ abToast('Schedule save failed: '+error.message,'err'); return; }
+      if(error){ toast('Schedule save failed: '+error.message, true); return; }
       const t = abTopics.find(x=>x.id===id); if(t){ t.schedule_date=date; t.schedule_time=time; }
-      abToast('Schedule saved');
+      toast('Schedule saved');
       renderTopicRows();
     };
   });
@@ -1049,13 +684,13 @@ function bindTopicRowEvents(){
     btn.onclick = async () => {
       const row = btn.closest('[data-topic-id]'); const id = row.dataset.topicId;
       const url = row.querySelector('[data-field="image_url"]').value.trim();
-      if(url && !/^https:\/\//i.test(url)){ abToast('Image URL must start with https://','err'); return; }
+      if(url && !/^https:\/\//i.test(url)){ toast('Image URL must start with https://', true); return; }
       abSetBtnLoading(btn,true,'Saving...');
       const {error} = await sb.from('topic_queue').update({image_url: url || null, image_source: url ? 'url' : null}).eq('id', id);
       abSetBtnLoading(btn,false,'Save URL');
-      if(error){ abToast('Image URL save failed: '+error.message,'err'); return; }
+      if(error){ toast('Image URL save failed: '+error.message, true); return; }
       const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=url||null; t.image_source=url?'url':null; }
-      abToast('Image URL saved');
+      toast('Image URL saved');
       renderTopicRows();
     };
   });
@@ -1066,9 +701,9 @@ function bindTopicRowEvents(){
       abSetBtnLoading(btn,true,'Saving...');
       const {error} = await sb.from('topic_queue').update({image_alt: alt || null}).eq('id', id);
       abSetBtnLoading(btn,false,'Save alt');
-      if(error){ abToast('Alt save failed: '+error.message,'err'); return; }
+      if(error){ toast('Alt save failed: '+error.message, true); return; }
       const t = abTopics.find(x=>x.id===id); if(t) t.image_alt = alt || null;
-      abToast('Alt text saved');
+      toast('Alt text saved');
     };
   });
   document.querySelectorAll('[data-action="remove-image"]').forEach(btn=>{
@@ -1077,42 +712,44 @@ function bindTopicRowEvents(){
       abSetBtnLoading(btn,true,'Removing...');
       const {error} = await sb.from('topic_queue').update({image_url: null, image_source: null}).eq('id', id);
       abSetBtnLoading(btn,false,'Remove');
-      if(error){ abToast('Remove failed: '+error.message,'err'); return; }
+      if(error){ toast('Remove failed: '+error.message, true); return; }
       const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=null; t.image_source=null; }
-      abToast('Image removed');
+      toast('Image removed');
       renderTopicRows();
     };
   });
-  document.querySelectorAll('[data-action="upload-image"]').forEach(inp=>{
-    inp.onchange = async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if(!file) return;
-      const row = inp.closest('[data-topic-id]'); const id = row.dataset.topicId;
-      const okTypes = ['image/jpeg','image/png','image/webp'];
-      if(!okTypes.includes(file.type)){ abToast('Only jpg, png, webp allowed','err'); inp.value=''; return; }
-      if(file.size > 2*1024*1024){ abToast('Image must be 2 MB or less','err'); inp.value=''; return; }
-      const label = inp.closest('label');
-      abSetBtnLoading(label,true,'Uploading...');
-      try{
-        const ext = (file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
-        const path = `auto-blog/${id}-${Date.now()}.${ext}`;
-        const up = await sb.storage.from(AB_BUCKET).upload(path, file, {upsert:true, contentType:file.type});
-        if(up.error) throw up.error;
-        const pub = sb.storage.from(AB_BUCKET).getPublicUrl(path);
-        const url = pub?.data?.publicUrl;
-        if(!url) throw new Error('Could not get public URL');
-        const {error} = await sb.from('topic_queue').update({image_url:url, image_source:'upload'}).eq('id', id);
-        if(error) throw error;
-        const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=url; t.image_source='upload'; }
-        abToast('Image uploaded');
-        renderTopicRows();
-      }catch(err){
-        console.error(err);
-        abToast('Upload failed: ' + (err.message||err), 'err');
-      }finally{
-        abSetBtnLoading(label,false,'Upload');
-        inp.value='';
-      }
+  document.querySelectorAll('[data-action="upload-image"]').forEach(btn=>{
+    btn.onclick = async () => {
+      const row = btn.closest('[data-topic-id]'); const id = row.dataset.topicId;
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file'; fileInput.accept = 'image/jpeg,image/png,image/webp'; fileInput.style.display='none';
+      document.body.appendChild(fileInput);
+      fileInput.click();
+      fileInput.onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if(!file) { document.body.removeChild(fileInput); return; }
+        const okTypes = ['image/jpeg','image/png','image/webp'];
+        if(!okTypes.includes(file.type)){ toast('Only jpg, png, webp allowed', true); document.body.removeChild(fileInput); return; }
+        if(file.size > 2*1024*1024){ toast('Image must be 2 MB or less', true); document.body.removeChild(fileInput); return; }
+        abSetBtnLoading(btn,true,'Uploading...');
+        try{
+          const ext = (file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+          const path = `auto-blog/${id}-${Date.now()}.${ext}`;
+          const up = await sb.storage.from(AB_BUCKET).upload(path, file, {upsert:true, contentType:file.type});
+          if(up.error) throw up.error;
+          const pub = sb.storage.from(AB_BUCKET).getPublicUrl(path);
+          const url = pub?.data?.publicUrl;
+          if(!url) throw new Error('Could not get public URL');
+          const {error} = await sb.from('topic_queue').update({image_url:url, image_source:'upload'}).eq('id', id);
+          if(error) throw error;
+          const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=url; t.image_source='upload'; }
+          toast('Image uploaded');
+          renderTopicRows();
+        }catch(err){ console.error(err); toast('Upload failed: ' + (err.message||err), true); }finally{
+          abSetBtnLoading(btn,false,'Upload');
+          document.body.removeChild(fileInput);
+        }
+      };
     };
   });
   document.querySelectorAll('[data-action="delete-topic"]').forEach(btn=>{
@@ -1121,9 +758,9 @@ function bindTopicRowEvents(){
       if(!confirm('Delete this topic? This cannot be undone.')) return;
       abSetBtnLoading(btn,true,'...');
       const {error} = await sb.from('topic_queue').delete().eq('id', id);
-      if(error){ abSetBtnLoading(btn,false,'X'); abToast('Delete failed: '+error.message,'err'); return; }
+      if(error){ abSetBtnLoading(btn,false,'X'); toast('Delete failed: '+error.message, true); return; }
       abTopics = abTopics.filter(x=>x.id!==id);
-      abToast('Topic deleted');
+      toast('Topic deleted');
       renderTopicRows();
     };
   });
@@ -1133,9 +770,9 @@ function bindTopicRowEvents(){
       const t = abTopics.find(x=>x.id===id);
       const newStatus = (t && t.status==='skipped') ? 'queued' : 'skipped';
       const {error} = await sb.from('topic_queue').update({status:newStatus}).eq('id', id);
-      if(error){ abToast('Update failed: '+error.message,'err'); return; }
+      if(error){ toast('Update failed: '+error.message, true); return; }
       if(t) t.status = newStatus;
-      abToast(newStatus==='skipped' ? 'Topic skipped' : 'Topic re-queued');
+      toast(newStatus==='skipped' ? 'Topic skipped' : 'Topic re-queued');
       renderTopicRows();
     };
   });
@@ -1146,11 +783,11 @@ function bindTopicRowEvents(){
       const newTitle = prompt('Edit topic title:', t.topic||'');
       if(newTitle === null) return;
       const v = newTitle.trim();
-      if(!v){ abToast('Topic title cannot be empty','err'); return; }
+      if(!v){ toast('Topic title cannot be empty', true); return; }
       const {error} = await sb.from('topic_queue').update({topic:v}).eq('id', id);
-      if(error){ abToast('Edit failed: '+error.message,'err'); return; }
+      if(error){ toast('Edit failed: '+error.message, true); return; }
       t.topic = v;
-      abToast('Topic updated');
+      toast('Topic updated');
       renderTopicRows();
     };
   });
@@ -1161,305 +798,178 @@ function bindTopicRowEvents(){
     };
   });
 }
-
 function renderRunLog(){
-  const wrap = $('ab-log-wrap');
-  if(!wrap) return;
-  if(!abRuns.length){
-    wrap.innerHTML = '<div class="m-lhead"><span>Time</span><span>Topic</span><span>Result</span><span>Post</span></div><div class="m-empty"><b>No runs yet</b>Click "Run agent now" to test.</div>';
-    return;
-  }
-  const head = `<div class="m-lhead"><span>Time</span><span>Topic</span><span>Result</span><span>Post</span></div>`;
-  const rows = abRuns.map(r => {
+  const wrap = $('ab-log-wrap'); if(!wrap) return;
+  if(!abRuns.length){ wrap.innerHTML = '<div class="empty">No runs yet. Click Run agent now to test.</div>'; return; }
+  wrap.innerHTML = `<div class="lhead"><span>Time</span><span>Topic</span><span>Result</span><span>Post</span></div>${abRuns.map(r => {
     const status = (r.status||'').toLowerCase();
-    const pillClass = status==='success' || status==='published' ? 'ok' : status==='draft' ? 'warn' : status==='failed' ? 'bad' : 'info';
+    const pillClass = status==='success' || status==='published' ? 'badge-ok' : status==='draft' ? 'badge-warn' : status==='failed' ? 'badge-bad' : 'badge-info';
     const pillLabel = status==='success' ? 'Success' : status==='published' ? 'Published' : status==='draft' ? 'Draft' : status==='failed' ? 'Failed' : (r.status||'—');
-    const postLink = r.post_slug ? `<a href="/blog/${encodeURIComponent(r.post_slug)}" target="_blank" rel="noopener">${abEscape(r.post_title || r.post_slug)}</a>` : (r.post_title ? abEscape(r.post_title) : '<span style="color:var(--mmuted)">—</span>');
-    const detail = r.error || r.result_detail || r.result || '';
-    return `
-    <div class="m-lrow">
-      <span>${abEscape(abFormatISTShort(r.run_at))}<small>${abEscape(abAgo(r.run_at))}</small></span>
-      <span>${abEscape(r.topic || r.topic_title || '—')}</span>
-      <span><span class="m-pill ${pillClass}">${abEscape(pillLabel)}</span> ${detail ? `<small style="display:inline">${abEscape(String(detail).slice(0,120))}</small>` : ''}</span>
-      <span>${postLink}</span>
-    </div>`;
-  }).join('');
-  wrap.innerHTML = head + rows;
+    return `<div class="lrow"><span>${abEscape(abFormatISTShort(r.run_at))}<small>${abEscape(abAgo(r.run_at))}</small></span><span>${abEscape(r.topic || '—')}</span><span><span class="pill ${pillClass}">${esc(pillLabel)}</span> ${r.errors ? `<small style="display:inline">${abEscape(String(r.errors).slice(0,120))}</small>` : ''}</span><span>${r.post_slug ? `<a href="/blog/${encodeURIComponent(r.post_slug)}" target="_blank" rel="noopener">${abEscape(r.post_title || r.post_slug)}</a>` : (r.post_title ? abEscape(r.post_title) : '<span style="color:var(--muted)">—</span>')}</span></div>`;
+  }).join('')}</div>`;
 }
-
-function abPostMissingFields(p){
-  const missing = [];
-  if(!p.cover_url) missing.push('cover');
-  if(!p.meta_description) missing.push('meta');
-  if(!p.focus_keyword) missing.push('keyword');
-  if(!p.excerpt) missing.push('excerpt');
-  if(!p.category) missing.push('category');
-  return missing;
-}
-
+function abPostMissingFields(p){ const missing=[]; if(!p.cover_url) missing.push('cover'); if(!p.meta_description) missing.push('meta'); if(!p.focus_keyword) missing.push('keyword'); if(!p.excerpt) missing.push('excerpt'); if(!p.category) missing.push('category'); return missing; }
 function renderPostsGrid(){
-  const grid = $('ab-posts-grid');
-  if(!grid) return;
+  const grid = $('ab-posts-grid'); if(!grid) return;
   const q = (($('ab-post-search')||{}).value||'').toLowerCase().trim();
   const st = (($('ab-post-status')||{}).value||'all');
   const onlyMissing = !!(($('ab-post-missing')||{}).checked);
-
   let items = abPosts.slice();
   if(st !== 'all') items = items.filter(p => (p.status||'') === st);
   if(q) items = items.filter(p => [p.title,p.slug,p.category,p.tags,p.excerpt].join(' ').toLowerCase().includes(q));
   if(onlyMissing) items = items.filter(p => abPostMissingFields(p).length>0);
-
-  if(!items.length){
-    grid.innerHTML = '<div class="m-empty" style="grid-column:1/-1"><b>No posts found</b>Try a different search or filter.</div>';
-    return;
-  }
+  if(!items.length){ grid.innerHTML = '<div class="empty">No posts found.</div>'; return; }
   grid.innerHTML = items.map(p => {
-    const missing = abPostMissingFields(p);
     const status = p.status || 'draft';
-    const pillClass = status==='published' ? 'ok' : status==='draft' ? 'warn' : 'info';
-    const pillLabel = status.charAt(0).toUpperCase()+status.slice(1);
-    const date = p.published_at || p.created_at;
-    const dateStr = date ? new Date(date).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}) : '';
-    const cover = p.cover_url
-      ? `<div class="m-cover" style="background-image:url('${abEscape(p.cover_url)}');background-size:cover;background-position:center"><span style="background:rgba(0,0,0,.45);padding:4px 8px;border-radius:8px">${abEscape((p.title||'').slice(0,40))}</span></div>`
-      : `<div class="m-cover ${missing.includes('cover')?'missing':''}">${abEscape((p.title||'Untitled').slice(0,60))}</div>`;
-    const autoPill = p.is_ai_generated ? '<span class="m-pill info">Auto</span>' : '';
-    const missingPill = missing.length ? '<span class="m-pill warn">Missing fields</span>' : '';
-    const viewHref = `/blog/${encodeURIComponent(p.slug||'')}`;
-    return `
-    <article class="m-post">
-      ${cover}
-      <div class="m-pb">
-        <div class="m-row">${`<span class="m-pill ${pillClass}">${abEscape(pillLabel)}</span>`}${autoPill}${missingPill}</div>
-        <h3>${abEscape(p.title||'Untitled')}</h3>
-        <div class="m-meta" style="margin:0">${abEscape(p.category||'Uncategorized')} &middot; ${abEscape(dateStr)}</div>
-        <div class="m-row"><button class="m-btn sm" data-edit-post="${p.id}">Edit</button><a class="m-btn sm" href="${viewHref}" target="_blank" rel="noopener">View</a></div>
-      </div>
-    </article>`;
+    const badgeClass = status==='published' ? 'badge-ok' : status==='draft' ? 'badge-warn' : 'badge-info';
+    const dateStr = (p.published_at || p.created_at) ? new Date(p.published_at || p.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}) : '';
+    return `<article class="post">
+<div class="cover">${p.cover_url ? `<img src="${abEscape(p.cover_url)}" alt="${abEscape(p.title)}" style="width:100%;height:100%;object-fit:cover">` : abEscape((p.title||'Untitled').slice(0,60))}</div>
+<div class="pb"><div class="row"><span class="pill ${badgeClass}">${esc(status.charAt(0).toUpperCase()+status.slice(1))}</span>${p.is_ai_generated ? ' <span class="pill badge-info" style="font-size:10px;padding:2px 6px">AI</span>' : ''}</div><h3 style="margin:4px 0">${abEscape(p.title||'Untitled')}</h3><div class="meta" style="margin:0">${abEscape(p.category||'Uncategorized')} &middot; ${abEscape(dateStr)}</div><div class="row"><button class="btn sm" data-edit-post="${p.id}">Edit</button><a class="btn sm" href="/blog/${encodeURIComponent(p.slug||'')}" target="_blank" rel="noopener">View</a></div></div>
+</article>`;
   }).join('');
-
   grid.querySelectorAll('[data-edit-post]').forEach(btn=>{
     btn.onclick = () => {
       const id = btn.getAttribute('data-edit-post');
-      // Switch to blog_posts section and open editor
-      openBlogPostEditor(id);
+      cur = 'blog_posts'; buildNav();
+      go('blog_posts');
+      setTimeout(()=>{ window.openBlogEditor('edit', id); }, 200);
     };
   });
 }
-
-async function openBlogPostEditor(id){
-  // Use the existing Blog Agent editor (same as Posts section edit)
-  if(typeof window.openBlogEditor === 'function'){
-    // Ensure blog_posts context is ready then open
-    cur = 'blog_posts';
-    buildNav();
-    await go('blog_posts');
-    // small delay to let list render
-    setTimeout(()=>{ window.openBlogEditor('edit', id); }, 200);
-  } else {
-    abToast('Editor not ready yet. Please try again.','err');
-  }
-}
-
 async function bindAutoBlogEvents(){
-  // Master toggle
   const toggle = $('ab-master-toggle');
   if(toggle){
     const flip = async () => {
       const newVal = !abSettings?.enabled;
-      toggle.classList.toggle('on', newVal);
       toggle.setAttribute('aria-checked', String(newVal));
-      const pill = $('ab-status-pill');
-      if(pill){ pill.textContent = newVal ? 'Active' : 'Inactive'; pill.className = 'm-pill ' + (newVal?'ok':''); }
       const res = await saveAutoBlogSettings({enabled:newVal}, true);
-      if(!res.ok){
-        // revert
-        toggle.classList.toggle('on', !newVal);
-        toggle.setAttribute('aria-checked', String(!newVal));
-        if(pill){ pill.textContent = !newVal ? 'Active' : 'Inactive'; pill.className = 'm-pill ' + (!newVal?'ok':''); }
-      }
+      if(!res.ok){ toggle.setAttribute('aria-checked', String(!newVal)); }
+      renderTopicRows();
     };
     toggle.onclick = flip;
     toggle.onkeydown = (e)=>{ if(e.key==='Enter'||e.key===' ') { e.preventDefault(); flip(); } };
   }
-
-  // Save about
   $('ab-save-about').onclick = async () => {
-    const btn = $('ab-save-about');
-    abSetBtnLoading(btn,true,'Saving...');
+    const btn = $('ab-save-about'); abSetBtnLoading(btn,true,'Saving...');
     const ok = await saveAutoBlogSettings({about_blog: $('ab-about').value.trim()});
     abSetBtnLoading(btn,false,'Save');
-    if(ok.ok) abToast('About saved');
+    if(ok.ok) toast('About saved');
   };
   $('ab-reset-about').onclick = () => {
     const def = "I'm Punit Kundu, a fast bowler from Haryana, founder of Kundu Naturals and an AI developer. This blog shares practical, beginner-friendly ideas on cricket and fast bowling training, digital marketing with AI, organic food and AI tools. Posts are researched with AI assistance and checked by me.";
     $('ab-about').value = def;
-    abToast('Reset to default (click Save to keep)');
+    toast('Reset to default (click Save to keep)');
   };
-
-  // Mode help
-  $('ab-mode').onchange = () => {
-    const v = $('ab-mode').value;
-    $('ab-mode-help').textContent = v==='auto_publish'
-      ? 'Auto-publish only when all quality checks pass. Health, injury and diet topics are always saved as drafts.'
-      : 'Agent creates complete drafts. You review and publish. Recommended.';
-  };
-
-  // Save settings
+  $('ab-mode').onchange = () => { const v = $('ab-mode').value; };
   $('ab-save-settings').onclick = async () => {
     const btn = $('ab-save-settings');
-    const payload = {
-      default_category: $('ab-default-category').value || null,
-      default_target_reader: $('ab-default-target').value.trim() || 'Beginners and students',
-      default_language: $('ab-default-lang').value || 'English',
-      default_author: $('ab-default-author').value.trim() || 'Punit Kundu',
-      default_publish_time: $('ab-default-time').value || '09:00',
-      publish_time: $('ab-default-time').value || '09:00',
-      mode: $('ab-mode').value || 'draft',
-      timezone: 'Asia/Kolkata'
-    };
+    const payload = { default_category: $('ab-default-category').value || null, default_target_reader: $('ab-default-target').value.trim() || 'Beginners and students', default_language: $('ab-default-lang').value || 'English', default_author: $('ab-default-author').value.trim() || 'Punit Kundu', default_publish_time: $('ab-default-time').value || '09:00', mode: $('ab-mode').value || 'draft', posts_per_week: Math.max(1, Math.min(7, parseInt($('ab-per-week').value||'3',10))), daily_cap: Math.max(1, Math.min(10, parseInt($('ab-daily-cap').value||'1',10))), timezone: 'Asia/Kolkata' };
     abSetBtnLoading(btn,true,'Saving...');
     const res = await saveAutoBlogSettings(payload);
     abSetBtnLoading(btn,false,'Save settings');
-    if(res.ok) abToast('Settings saved');
+    if(res.ok) toast('Settings saved');
   };
-
-  // Add topic
   $('ab-add-topic').onclick = async () => {
-    const btn = $('ab-add-topic');
-    const topic = $('ab-topic-input').value.trim();
-    if(!topic){ abToast('Enter a topic first','err'); $('ab-topic-input').focus(); return; }
+    const btn = $('ab-add-topic'); const topic = $('ab-topic-input').value.trim();
+    if(!topic){ toast('Enter a topic first', true); $('ab-topic-input').focus(); return; }
     const imgUrl = $('ab-topic-image').value.trim();
-    if(imgUrl && !/^https:\/\//i.test(imgUrl)){ abToast('Image URL must start with https://','err'); return; }
-    const payload = {
-      topic,
-      category: $('ab-topic-cat').value || null,
-      target_reader: $('ab-topic-reader').value.trim() || null,
-      schedule_date: $('ab-topic-date').value || null,
-      schedule_time: $('ab-topic-time').value || null,
-      image_url: imgUrl || null,
-      image_source: imgUrl ? 'url' : null,
-      image_alt: $('ab-topic-alt').value.trim() || null,
-      focus_keyword: null,
-      language: (abSettings?.default_language || 'English'),
-      status: 'queued',
-      source: 'manual'
-    };
+    if(imgUrl && !/^https:\/\//i.test(imgUrl)){ toast('Image URL must start with https://', true); return; }
+    const payload = { topic, category: $('ab-topic-cat').value || null, target_reader: $('ab-topic-reader').value.trim() || null, schedule_date: $('ab-topic-date').value || null, schedule_time: $('ab-topic-time').value || null, image_url: imgUrl || null, image_source: imgUrl ? 'url' : null, image_alt: $('ab-topic-alt').value.trim() || null, focus_keyword: $('ab-topic-keyword').value.trim() || null, language: $('ab-topic-lang').value || (abSettings?.default_language || 'English'), status: 'queued', source: 'manual' };
     abSetBtnLoading(btn,true,'Adding...');
     const {data, error} = await sb.from('topic_queue').insert(payload).select('*').single();
     abSetBtnLoading(btn,false,'Add topic');
-    if(error){ abToast('Add failed: '+error.message,'err'); return; }
-    abTopics.unshift(data);
-    // clear form
-    $('ab-topic-input').value='';
-    $('ab-topic-cat').value='';
-    $('ab-topic-reader').value='';
-    $('ab-topic-date').value='';
-    $('ab-topic-time').value='';
-    $('ab-topic-image').value='';
-    $('ab-topic-alt').value='';
-    abToast('Topic added');
-    renderTopicRows();
+    if(error){ toast('Add failed: '+error.message, true); return; }
+    abTopics.unshift(data); $('ab-topic-input').value='';
+    toast('Topic added'); renderTopicRows();
   };
-
-  // Suggest topics
   $('ab-suggest').onclick = async () => {
-    const btn = $('ab-suggest');
-    abSetBtnLoading(btn,true,'Suggesting...');
+    const btn = $('ab-suggest'); abSetBtnLoading(btn,true,'Suggesting...');
     try{
-      const {data, error} = await sb.functions.invoke('auto-blog-agent', { body: { action: 'suggest_topics', count: 10 } });
+      const {data, error} = await sb.functions.invoke('auto-blog-agent', { body: { action: 'suggest_topics', count: 10, system: `You are Punit Kundu's Blog Agent topic researcher. Suggest 10 SEO-friendly blog post topics in niches: cricket, fast bowling, fitness, injury prevention, digital marketing with AI, organic food, AI tools. Return ONLY a JSON array of objects: { topic, focus_keyword, category, language }.`, user: `Suggest 10 unique blog post topics for Punit Kundu's blog. Focus on: fast bowling, cricket fitness, injury prevention, AI in digital marketing, organic food, AI video editing tools. For each provide: topic title, focus keyword, category, language. Return as JSON array only.` } });
       if(error) throw error;
       if(data?.error) throw new Error(data.error);
       const suggestions = data?.topics || data?.suggestions || [];
-      if(!suggestions.length){ abToast('No suggestions returned','err'); return; }
-      // insert as queued
-      const rows = suggestions.map(s => ({
-        topic: typeof s === 'string' ? s : (s.topic || s.title || ''),
-        focus_keyword: typeof s === 'object' ? (s.focus_keyword || s.keyword || null) : null,
-        category: typeof s === 'object' ? (s.category || null) : null,
-        language: abSettings?.default_language || 'English',
-        status: 'queued',
-        source: 'ai_suggested'
-      })).filter(r=>r.topic);
-      if(!rows.length){ abToast('No valid suggestions returned','err'); return; }
+      if(!suggestions.length){ toast('No suggestions returned', true); return; }
+      const rows = suggestions.map(s => ({ topic: typeof s === 'string' ? s : (s.topic || s.title || ''), focus_keyword: typeof s === 'object' ? (s.focus_keyword || s.keyword || null) : null, category: typeof s === 'object' ? (s.category || null) : null, language: abSettings?.default_language || 'English', status: 'queued', source: 'ai_suggested' })).filter(r=>r.topic);
+      if(!rows.length){ toast('No valid suggestions returned', true); return; }
       const ins = await sb.from('topic_queue').insert(rows).select('*');
       if(ins.error) throw ins.error;
       abTopics = [...(ins.data||[]), ...abTopics];
-      abToast(`${(ins.data||[]).length} topics added`);
+      toast(`${(ins.data||[]).length} topics added`);
       renderTopicRows();
-    }catch(err){
-      console.error(err);
-      abToast('Suggest failed: ' + (err.message||err),'err');
-    }finally{
-      abSetBtnLoading(btn,false,'Suggest 10 topics with AI');
-    }
+    }catch(err){ console.error(err); toast('Suggest failed: ' + (err.message||err), true); }finally{ abSetBtnLoading(btn,false,'Suggest 10 topics with AI'); }
   };
-
-  // Run agent now
   $('ab-run-now').onclick = async () => { await runAutoBlogAgent(null, $('ab-run-now')); };
-
-  // Posts filters
-  const ps = $('ab-post-search'); if(ps) ps.oninput = () => renderPostsGrid();
-  const pst = $('ab-post-status'); if(pst) pst.onchange = () => renderPostsGrid();
-  const pm = $('ab-post-missing'); if(pm) pm.onchange = () => renderPostsGrid();
+  $('ab-post-search').oninput = () => renderPostsGrid();
+  $('ab-post-status').onchange = () => renderPostsGrid();
+  $('ab-post-missing').onchange = () => renderPostsGrid();
 }
-
 async function saveAutoBlogSettings(patch, silent){
   try{
     const payload = { ...patch };
-    // Always keep owner as Punit Kundu
     if('default_author' in payload && !payload.default_author) payload.default_author = 'Punit Kundu';
     let res;
     if(abSettings && abSettings.id){
       res = await sb.from('auto_blog_settings').update(payload).eq('id', abSettings.id).select('*').single();
     } else {
-      // try insert (single row)
       res = await sb.from('auto_blog_settings').insert({ owner: 'Punit Kundu', ...payload }).select('*').single();
     }
     if(res.error){
-      // fallback: maybe table has no row but RLS/unique; try upsert by fetching first
       const existing = await sb.from('auto_blog_settings').select('id').limit(1).maybeSingle();
       if(existing.data?.id){
         res = await sb.from('auto_blog_settings').update(payload).eq('id', existing.data.id).select('*').single();
       }
     }
-    if(res.error){ if(!silent) abToast('Save failed: '+res.error.message,'err'); return {ok:false, error:res.error}; }
+    if(res.error){ if(!silent) toast('Save failed: '+res.error.message, true); return {ok:false, error:res.error}; }
     abSettings = res.data;
     return {ok:true, data:res.data};
-  }catch(e){
-    if(!silent) abToast('Save failed: '+(e.message||e),'err');
-    return {ok:false, error:e};
-  }
+  }catch(e){ if(!silent) toast('Save failed: '+(e.message||e), true); return {ok:false, error:e}; }
 }
-
 async function runAutoBlogAgent(topicId, btn){
-  const statusEl = $('ab-run-status');
   if(btn) abSetBtnLoading(btn,true,'Running...');
-  if(statusEl) statusEl.textContent = 'Agent running...';
   try{
     const body = topicId ? { action:'run_now', topic_id: topicId } : { action:'run_now' };
     const {data, error} = await sb.functions.invoke('auto-blog-agent', { body });
     if(error) throw error;
     if(data?.error) throw new Error(data.error);
     const msg = data?.message || data?.status || 'Run complete';
-    if(statusEl) statusEl.textContent = msg;
-    abToast('Agent run: ' + msg);
-    // refresh data
+    toast('Agent run: ' + msg);
     await loadAutoBlogData();
     renderTopicRows();
     renderRunLog();
     renderPostsGrid();
-  }catch(err){
-    console.error(err);
-    if(statusEl) statusEl.textContent = 'Run failed';
-    abToast('Run failed: ' + (err.message||err), 'err');
-  }finally{
-    if(btn) abSetBtnLoading(btn,false, btn.id==='ab-run-now' ? 'Run agent now' : '▶');
-  }
+  }catch(err){ console.error(err); toast('Run failed: ' + (err.message||err), true); }finally{ if(btn) abSetBtnLoading(btn,false, btn.id==='ab-run-now' ? 'Run agent now' : '&#9654;'); }
 }
 
+/* ===== Router ===== */
+async function go(k){
+  cur = k; closeDrawer(); buildNav();
+  const vc = $('view-container');
+  vc.innerHTML = '';
+  const isD = k === 'dashboard';
+  const isAB = k === 'auto_blog';
+  const isSettings = k === 'settings_page';
+  const c = T[k] || {label:'Settings', desc:'Site settings.', one:'Item', order:'id'};
+  document.querySelectorAll('.top h1').forEach(h => h.textContent = isD ? 'Dashboard' : (isSettings ? 'Settings' : c.label));
+  if(isD){ renderDashboard(); return; }
+  if(isSettings){ renderSettings(); return; }
+  if(isAB){ renderAutoBlog(); return; }
+  if(c.custom){ renderAutoBlog(); return; }
+  // Generic list view
+  vc.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0;font-size:19px">${c.label}</h2>${c.readonly ? '' : `<button class="btn pri" id="add-gen-btn">+ Add ${c.one}</button>`}</div><div class="table-wrap" id="list"></div>`;
+  if(!c.readonly && !$('add-gen-btn')){}
+  const addBtn = $('add-gen-btn'); if(addBtn) addBtn.onclick = () => openForm(null);
+  $('list').innerHTML = '<div class="empty-state"><h3>Loading...</h3></div>';
+  const { data, error } = await sb.from(k).select('*').order(c.order, { ascending: !c.newest });
+  if(error){ $('list').innerHTML = '<div class="empty-state"><h3>Error loading data</h3></div>'; return; }
+  _allRows = data || []; rows = _allRows.slice(); cnt[k] = rows.length; buildNav(); renderList();
+}
 
+/* ===== Boot ===== */
 boot();
+// Safety: if Supabase auth hangs, force login screen to show after 5 seconds
+setTimeout(() => { const login = $('login'); const app = $('app'); if(login && app && login.hidden && app.hidden){ login.hidden = false; app.hidden = true; } }, 5000);
 </script>
 <script defer src="admin/blog/editor.js"></script>
 </body>

@@ -186,6 +186,7 @@ alter table topic_queue add column if not exists schedule_date date;
 alter table topic_queue add column if not exists schedule_time text;
 alter table topic_queue add column if not exists image_url text;
 alter table topic_queue add column if not exists image_alt text;
+alter table topic_queue add column if not exists last_checked_at timestamptz;
 
 -- Auto Blog run log
 create table if not exists auto_blog_run_log (
