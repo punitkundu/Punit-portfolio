@@ -1574,8 +1574,10 @@
 
     const listEl = document.getElementById('list');
     const dashEl = document.getElementById('dash');
+    const viewContainer = document.getElementById('view-container');
     if(listEl) listEl.hidden = true;
     if(dashEl) dashEl.hidden = true;
+    if(viewContainer) viewContainer.hidden = true;
     container.hidden = false;
 
     if(errorEl){ errorEl.hidden = true; errorEl.textContent = ''; }
@@ -1605,6 +1607,8 @@
   window.closeBlogEditor = function(){
     container = document.getElementById('editor');
     if(container) container.hidden = true;
+    const viewContainer = document.getElementById('view-container');
+    if(viewContainer) viewContainer.hidden = false;
     const listEl = document.getElementById('list');
     if(listEl) listEl.hidden = false;
     if(window.go) window.go('blog_posts');

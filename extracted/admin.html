@@ -9,9 +9,10 @@
 <link rel="stylesheet" href="admin/blog/common.css">
 <style>
 :root{--bg:#06100c;--side:#08130e;--card:rgba(255,255,255,.035);--card-b:rgba(255,255,255,.09);--field:#050d0a;--field-b:rgba(255,255,255,.12);--text:#e9f2ec;--muted:#8fa89a;--accent:#e2b755;--accent-ink:#1b1403;--ok:#34d399;--warn:#f5a524;--bad:#f87171;--info:#7dd3c0;--r:14px;--r-sm:10px}
-*{box-sizing:border-box;margin:0}
-body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(1200px 600px at 70% -10%,#0f2a1f 0,transparent 60%),var(--bg);color:var(--text);font-size:14px;line-height:1.45}
-.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+@scope (#app) {
+:scope{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(1200px 600px at 70% -10%,#0f2a1f 0,transparent 60%),var(--bg);color:var(--text);font-size:14px;line-height:1.45}
+:scope *{box-sizing:border-box;margin:0}
+:scope.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
 .side{background:var(--side);border-right:1px solid var(--card-b);padding:18px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow:auto}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 6px 14px}
 .avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#1c6b4b,#e2b755);display:grid;place-items:center;font-weight:700;color:#fff}
@@ -25,8 +26,10 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:
 .live p{color:var(--muted);margin-bottom:8px;font-size:13px}
 .user{padding:10px 6px 0;color:var(--muted);font-size:12px}
 .top{display:flex;align-items:center;gap:16px;padding:16px 28px;border-bottom:1px solid var(--card-b)}
-.burger{width:34px;height:34px;border:1px solid var(--card-b);border-radius:9px;display:grid;place-items:center;cursor:pointer}
+.burger{width:34px;height:34px;border:1px solid var(--card-b);border-radius:9px;display:grid;place-items:center;cursor:pointer;position:relative;font-size:0;color:inherit;background:transparent;padding:0;flex:none}
+.burger:before{content:"";width:14px;height:10px;background:linear-gradient(to bottom,currentColor 0 1px,transparent 1px 4px,currentColor 4px 5px,transparent 5px 8px,currentColor 8px 9px)}
 .top h1{font-size:19px;margin:0}.top p{color:var(--muted);font-size:12.5px;margin:0}.top .sp{flex:1}
+.top>div:nth-child(2){min-width:0}
 .search{width:260px;max-width:34vw;background:var(--field);border:1px solid var(--field-b);color:var(--text);border-radius:var(--r-sm);padding:0 12px;height:42px;font:inherit}
 .bell{width:34px;height:34px;border-radius:50%;border:1px solid var(--card-b);background:none;color:var(--text);cursor:pointer}
 .me{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700}
@@ -46,6 +49,8 @@ input::placeholder,textarea::placeholder{color:#5d7467}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .btn.pri:hover{filter:brightness(1.07)}
 .btn.sm{height:32px;padding:0 12px;font-size:12.5px}
+.btn.loading:before,.ib.loading:before,.toggle.loading:before{content:"";width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ab-spin .7s linear infinite}
+@keyframes ab-spin{to{transform:rotate(360deg)}}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(255,255,255,.08);color:#cfe0d6}
 .pill.ok{background:rgba(52,211,153,.16);color:var(--ok)}
@@ -54,12 +59,18 @@ input::placeholder,textarea::placeholder{color:#5d7467}
 .pill.info{background:rgba(125,211,192,.14);color:var(--info)}
 .warn-t{color:var(--warn);font-size:12px}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.count{margin-left:auto;min-width:20px;padding:1px 6px;border-radius:999px;background:rgba(226,183,85,.14);color:var(--accent);font-size:11px;text-align:center}
 .two{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
 .stack{display:flex;flex-direction:column;gap:16px}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fgrid>*{min-width:0}
 .sw{display:flex;align-items:center;gap:10px}
-.toggle{width:44px;height:24px;border-radius:999px;background:#2a3a32;position:relative}
+.toggle{width:44px;height:24px;border-radius:999px;background:#2a3a32;position:relative;cursor:pointer;flex:none}
 .toggle:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.toggle.is-on{background:var(--accent)}
+.toggle.is-on:after{left:23px}
+.toggle.loading{pointer-events:none;opacity:.75}
+.toggle.loading:before{position:absolute;z-index:1;left:16px;top:6px;color:var(--accent-ink)}
 .tscroll{overflow-x:auto;margin-top:18px;border:1px solid var(--card-b);border-radius:12px}
 .thead,.trow{display:grid;grid-template-columns:minmax(230px,1.5fr) 120px 200px 270px 110px 120px 110px;gap:16px;min-width:1160px;padding:14px 16px;align-items:start}
 .thead{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03);border-bottom:1px solid var(--card-b);align-items:center}
@@ -72,9 +83,14 @@ input::placeholder,textarea::placeholder{color:#5d7467}
 .imgcell{display:flex;flex-direction:column;gap:8px}
 .thumb{height:70px;border-radius:10px;border:1px solid var(--card-b);display:flex;align-items:flex-end;padding:8px;font-weight:700;font-size:13px;background:linear-gradient(135deg,#124a35,#0b2a20 60%,#3a2f10)}
 .thumb.none{align-items:center;justify-content:center;color:var(--muted);font-weight:500;background:rgba(255,255,255,.03);border-style:dashed}
+.thumb img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
-.ib{width:30px;height:30px;border-radius:8px;border:1px solid var(--field-b);background:transparent;color:#cfe0d6;cursor:pointer}
+.ib{width:auto;min-height:30px;padding:0 7px;border-radius:8px;border:1px solid var(--field-b);background:transparent;color:#cfe0d6;cursor:pointer;white-space:nowrap}
 .ib.del:hover{color:var(--bad);border-color:var(--bad)}
+.topic-actions{min-width:0}
+.page,.card,#view-container,#app>div{min-width:0}
+#view-container{display:flex;flex-direction:column;gap:20px;width:100%}
+.tscroll,.lscroll{max-width:100%}
 .lscroll{overflow-x:auto;border:1px solid var(--card-b);border-radius:12px}
 .lhead,.lrow{display:grid;grid-template-columns:170px minmax(260px,1.4fr) minmax(220px,1fr) minmax(220px,1fr);gap:16px;min-width:900px;padding:13px 16px;align-items:center}
 .lhead{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03);border-bottom:1px solid var(--card-b)}
@@ -89,8 +105,9 @@ input::placeholder,textarea::placeholder{color:#5d7467}
 .cover.b{background:linear-gradient(135deg,#1b4d63,#0a2230 60%,#0f5a3f)}
 .pb{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
 .pb h3{font-size:15px;line-height:1.35}.pb .row:last-child{margin-top:auto}
-@media (max-width:1100px){.app{grid-template-columns:1fr}.side{display:none}.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:1100px){:scope.app{grid-template-columns:1fr}.side{display:none}.side.open{display:flex;position:fixed;z-index:50;left:0;top:0;width:250px;height:100vh;box-shadow:0 12px 40px rgba(0,0,0,.5)}.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:680px){.page{padding:16px}.top{padding:12px 16px}.search{display:none}.fgrid{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.filters{grid-template-columns:1fr}}
+}
 
 /* ===== Login ===== */
 .auth{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(60% 50% at 50% 0,rgba(219,185,107,.08),transparent 70%)}
@@ -104,11 +121,7 @@ input::placeholder,textarea::placeholder{color:#5d7467}
 .in{width:100%;background:#06140c;border:1px solid var(--card-b);border-radius:10px;padding:11px 14px;margin-bottom:16px;color:var(--text);font-size:14px;transition:border-color .2s}
 .in:focus{border-color:var(--accent)}
 .err{color:var(--bad);min-height:20px;margin-top:10px;font-size:13px;text-align:left}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:var(--r-sm);border:1px solid var(--field-b);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;width:auto}
-.btn:hover{background:rgba(255,255,255,.06)}
-.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.pri:hover{filter:brightness(1.07)}
-.btn:disabled{opacity:.6;cursor:wait}
+.auth .btn:disabled{opacity:.6;cursor:wait}
 .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--card);border:1px solid var(--card-b);border-left:4px solid var(--ok);padding:12px 20px;border-radius:10px;opacity:0;transition:all .3s ease;z-index:60;pointer-events:none;box-shadow:0 8px 32px rgba(0,0,0,.35);font-size:13.5px;min-width:260px}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.bad{border-left-color:var(--bad)}
@@ -174,7 +187,7 @@ dialog div{display:flex;gap:10px;justify-content:flex-end}
 </div>
 
 <div id="app" class="app" hidden>
-  <aside class="side">
+  <aside class="side" id="admin-side">
     <div class="brand">
       <div class="avatar">P</div>
       <div><b>Punit Kundu</b><small>Admin panel</small></div>
@@ -185,11 +198,11 @@ dialog div{display:flex;gap:10px;justify-content:flex-end}
     <a class="nav" data-k="projects"><i></i>Projects</a>
     <a class="nav" data-k="services"><i></i>Services</a>
     <div class="grp">Pages</div>
-    <a class="nav" data-k="profiles"><i></i>Hero</a>
-    <a class="nav" data-k="testimonials"><i></i>About &amp; FAQ</a>
+    <a class="nav" data-k="profiles"><i></i>Profile</a>
     <a class="nav" data-k="experience"><i></i>Experience</a>
-    <a class="nav" data-k="awards"><i></i>Education</a>
-    <a class="nav" data-k="skills"><i></i>Tech Stack</a>
+    <a class="nav" data-k="awards"><i></i>Awards</a>
+    <a class="nav" data-k="skills"><i></i>Skills</a>
+    <a class="nav" data-k="testimonials"><i></i>Testimonials</a>
     <a class="nav" data-k="profiles#contact"><i></i>Contact</a>
     <div class="grp">Inbox</div>
     <a class="nav" data-k="messages"><i></i>Messages</a>
@@ -204,7 +217,7 @@ dialog div{display:flex;gap:10px;justify-content:flex-end}
 
   <div>
     <header class="top">
-      <div class="burger">&#9776;</div>
+      <button class="burger" type="button" aria-label="Open navigation" aria-controls="admin-side" aria-expanded="false"></button>
       <div>
         <h1>Welcome back, Punit Kundu</h1>
         <p>Here is what is happening on your portfolio.</p>
@@ -218,12 +231,14 @@ dialog div{display:flex;gap:10px;justify-content:flex-end}
     <main class="page" id="auto-blog-page">
       <div id="view-container"></div>
     </main>
+    <main class="page" id="editor" hidden></main>
+    <div class="empty-state" id="editor-error" hidden></div>
   </div>
 </div>
 
 <div class="ov" id="ov"></div>
 <aside class="drawer" id="dr" aria-label="Edit form">
-  <div class="drawer-head"><h3 id="dt"></h3><button class="btn" id="dx" style="background:none;border:none;color:var(--muted);font-size:18px;padding:0">&#215;</button></div>
+  <div class="drawer-head"><h3 id="dt"></h3><button class="btn" id="dx">Close</button></div>
   <div class="drawer-body" id="fields"></div>
   <div class="drawer-foot"><button class="btn" id="cancel">Cancel</button><button class="btn pri" id="save">Save changes</button></div>
 </aside>
@@ -242,23 +257,6 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 window.esc = esc;
 window.slugify = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80);
 window.toLocal = iso => { const d = iso ? new Date(iso) : new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,16); };
-const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const PEN = ico('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>');
-const EYE = ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
-const BIN = ico('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>');
-const ICON = {
-  dashboard:ico('<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>'),
-  profiles:ico('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'),
-  projects:ico('<path d="M3 7h7l2 2h9v10H3z"/>'),
-  experience:ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
-  awards:ico('<path d="M8 4h8v5a4 4 0 01-8 0zM6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3M12 13v4M8 21h8"/>'),
-  skills:ico('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
-  services:ico('<path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>'),
-  testimonials:ico('<path d="M4 5h16v11H9l-5 4z"/>'),
-  blog_posts:ico('<path d="M4 4h12v16H4zM16 8h4v10a2 2 0 01-2 2h-2M8 8h4M8 12h4M8 16h4"/>'),
-  messages:ico('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
-  auto_blog:ico('<path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>')
-};
 const GROUP = {crk:'Cricket',ai:'AI tools',dev:'Development',mk:'Marketing and video',bz:'Business'};
 const GCOL = {crk:'#ef5a50',ai:'#dbb96b',dev:'#8fd0ff',mk:'#5fd39a',bz:'#dfe6f2'};
 const GOPT = Object.keys(GROUP).map(k => [k, GROUP[k]]);
@@ -343,7 +341,7 @@ $('out').onclick = async () => { await sb.auth.signOut(); show(null); };
 
 async function counts(){
   await Promise.all(Object.keys(T).map(async k => {
-    try{ const { count, error } = await sb.from(k).select('*',{count:'exact',head:true}); if(!error) cnt[k] = count ?? 0; }
+    try{ const { count, error } = await sb.from(k==='auto_blog'?'topic_queue':k).select('*',{count:'exact',head:true}); if(!error) cnt[k] = count ?? 0; }
     catch(e){ cnt[k] = 0; }
   }));
   buildNav();
@@ -361,7 +359,21 @@ function buildNav(){
     } else if(badge){ badge.textContent=''; }
   });
 }
-document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', function(e){ e.preventDefault(); const k=this.dataset.k; go(k==='profiles#contact'?'profiles':k); }));
+document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', function(e){ e.preventDefault(); $('admin-side').classList.remove('open'); $('menu-toggle').setAttribute('aria-expanded','false'); const k=this.dataset.k; go(k==='profiles#contact'?'profiles':k); }));
+const menuToggle = document.querySelector('.burger');
+menuToggle.id = 'menu-toggle';
+menuToggle.onclick = () => {
+  const opened = $('admin-side').classList.toggle('open');
+  menuToggle.setAttribute('aria-expanded', String(opened));
+};
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && $('admin-side').classList.contains('open')){
+    $('admin-side').classList.remove('open');
+    menuToggle.setAttribute('aria-expanded','false');
+    menuToggle.focus();
+  }
+});
+if($('globalSearch')) $('globalSearch').oninput = () => { if($('list')) renderList(); };
 
 function renderDashboard(){
   const vc = $('view-container');
@@ -396,7 +408,7 @@ function renderList(){
     const st = r.status||(r.published?'published':'draft');
     const l={draft:'Draft',scheduled:'Scheduled',published:'Published'}[st]||st;
     const badgeClass = st==='published'?'badge-published':st==='scheduled'?'badge-scheduled':'badge-draft';
-    return `<tr><td>${lead}</td><td><div class="rm" style="min-width:0"><b style="display:block">${esc(r[c.title])}</b><span style="font-size:12px;color:var(--muted)">${esc(sub)}</span></div></td>${c.badge ? `<td><span class="badge badge-draft">${esc(r[c.badge])}</span></td>` : ''}<td><span class="badge ${badgeClass}">${esc(l)}</span></td><td><div class="actions">${(cur==='blog_posts' && r.published) ? `<a class="btn-icon btn-ghost" href="/blog/${esc(r.slug)}" target="_blank" rel="noopener" style="color:var(--text)">${EYE}</a>` : ''}${c.view ? `<button class="btn-icon btn-ghost" data-v="${r.id}" style="background:none;border:none;color:var(--text)">${EYE}</button>` : ''}${c.readonly ? '' : `<button class="btn-icon btn-ghost" data-e="${r.id}" style="background:none;border:none;color:var(--text)">${PEN}</button>`}${c.single ? '' : `<button class="btn-icon btn-ghost dng" data-d="${r.id}" style="background:none;border:none;color:var(--bad)">${BIN}</button>`}</div></td></tr>`;
+    return `<tr><td>${lead}</td><td><div class="rm" style="min-width:0"><b style="display:block">${esc(r[c.title])}</b><span style="font-size:12px;color:var(--muted)">${esc(sub)}</span></div></td>${c.badge ? `<td><span class="badge badge-draft">${esc(r[c.badge])}</span></td>` : ''}<td><span class="badge ${badgeClass}">${esc(l)}</span></td><td><div class="actions">${(cur==='blog_posts' && r.published) ? `<a class="btn" href="/blog/${esc(r.slug)}" target="_blank" rel="noopener">View</a>` : ''}${c.view ? `<button class="btn" data-v="${r.id}">View</button>` : ''}${c.readonly ? '' : `<button class="btn" data-e="${r.id}">Edit</button>`}${c.single ? '' : `<button class="btn" data-d="${r.id}">Delete</button>`}</div></td></tr>`;
   }).join('')}</tbody></table>`;
   listEl.querySelectorAll('[data-e]').forEach(b => {
     if(cur === 'blog_posts'){ b.onclick = () => window.openBlogEditor('edit', b.dataset.e); }
@@ -430,37 +442,37 @@ function dash(){
     const C = 2 * Math.PI * 40;
     dashEl.innerHTML = `
     <div class="stat-card">
-      <div class="stat-head"><span class="stat-label">Profile completeness</span><div class="stat-icon">&#128100;</div></div>
+      <div class="stat-head"><span class="stat-label">Profile completeness</span><div class="stat-icon"></div></div>
       <div class="stat-value">${pct}%</div>
       <div class="stat-desc">${filled} of ${F.length} details filled in</div>
       <div style="width:100px;height:100px;position:relative;margin:10px auto 0"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#12301f" stroke-width="8"/><circle cx="50" cy="50" r="40" fill="none" stroke="#ef5a50" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C*pct/100} ${C}"/></svg></div>
     </div>
     <div class="stat-card">
-      <div class="stat-head"><span class="stat-label">Content on site</span><div class="stat-icon">&#128197;</div></div>
+      <div class="stat-head"><span class="stat-label">Content on site</span><div class="stat-icon"></div></div>
       <div class="stat-value">${items.map(i=>i[1]||0).reduce((a,b)=>a+b,0)}</div>
       <div class="stat-desc">Total entries across all sections</div>
       <div style="margin-top:12px">${items.map(i => `<div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px"><span style="color:var(--muted)">${i[0]}</span><b>${i[1] ?? 0}</b></div><div style="height:6px;background:#06140c;border-radius:3px;overflow:hidden"><div style="height:100%;width:${(i[1]||0)/mx*100}%;background:${i[2]}"></div></div>`).join('')}</div>
     </div>
     <div class="stat-card">
-      <div class="stat-head"><span class="stat-label">Messages</span><div class="stat-icon">&#128231;</div></div>
+      <div class="stat-head"><span class="stat-label">Messages</span><div class="stat-icon"></div></div>
       <div class="stat-value">${cnt.messages ?? 0}</div>
       <div class="stat-desc">${m.count || 0} unread</div>
       <div style="margin-top:12px"><button class="btn btn-sm" data-q="messages">Open messages</button></div>
     </div>
     <div class="stat-card">
-      <div class="stat-head"><span class="stat-label">Skills by group</span><div class="stat-icon">&#128187;</div></div>
+      <div class="stat-head"><span class="stat-label">Skills by group</span><div class="stat-icon"></div></div>
       <div class="stat-value">${cnt.skills ?? 0}</div>
       <div class="stat-desc">Skills in the cloud</div>
       <div style="margin-top:10px"><div style="display:flex;gap:12px;height:100px;align-items:flex-end">${gs.map(x => `<div style="flex:1;min-width:40px;background:${GCOL[x[0]]};height:${x[1]/gm*100}%"></div>`).join('')}</div><div style="display:flex;gap:12px;font-size:10px;color:var(--muted);margin-top:6px">${gs.map(x => `<span style="flex:1;text-align:center">${esc(GROUP[x[0]].split(' ')[0])}</span>`).join('')}</div></div>
     </div>
     <div class="stat-card">
-      <div class="stat-head"><span class="stat-label">Quick actions</span><div class="stat-icon">&#128189;</div></div>
+      <div class="stat-head"><span class="stat-label">Quick actions</span><div class="stat-icon"></div></div>
       <div style="flex:1;display:flex;flex-direction:column;gap:8px">
         ${[['blog_posts','Write a blog post','#ef5a50'],['projects','Add a project','#dbb96b'],['awards','Add an award','#5fd39a'],['skills','Add a skill','#8fd0ff']].map(x => `<button class="btn btn-sm" style="text-align:left;background:rgba(255,255,255,.03);border-color:var(--card-b);color:var(--text)" data-q="${x[0]}">${x[1]}</button>`).join('')}
       </div>
     </div>
     <div class="stat-card">
-      <div class="stat-head"><span class="stat-label">Latest awards</span><div class="stat-icon">&#127942;</div></div>
+      <div class="stat-head"><span class="stat-label">Latest awards</span><div class="stat-icon"></div></div>
       <div style="flex:1;display:flex;flex-direction:column;gap:8px">
         <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
           ${(a.data || []).map((x,i) => `<li style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--card-b)"><div style="min-width:0"><b style="display:block;font-size:13px;color:var(--text)">${esc(x.title)}</b><em style="font-style:normal;font-size:11.5px;color:var(--muted)">${esc(x.level)}</em></div><span style="font-size:11px;font-weight:600;color:${lv[i%3]};border:1px solid ${lv[i%3]};border-radius:99px;padding:1px 8px">${esc(x.level)}</span></li>`).join('') || '<li style="color:var(--muted)">No awards yet.</li>'}
@@ -562,32 +574,60 @@ $('dyes').onclick = async () => {
 
 /* ==================== AUTO BLOG ==================== */
 const AB_BUCKET = 'portfolio';
-const AB_CATEGORIES = ['Cricket','Fitness','Digital Marketing','Organic Food','AI Tools','Personal','Other'];
+const AB_CATEGORIES = [['crk','Cricket'],['ai','AI Tools'],['dev','Development'],['mk','Marketing and video'],['bz','Business'],['Fitness','Fitness'],['Digital Marketing','Digital Marketing'],['Organic Food','Organic Food'],['Personal','Personal'],['Other','Other']];
 let abSettings = null; let abTopics = []; let abRuns = []; let abPosts = [];
-function abSetBtnLoading(btn, loading, label){ if(!btn) return; if(!btn.dataset.label) btn.dataset.label = label || btn.textContent; btn.disabled = !!loading; btn.textContent = loading ? 'Please wait...' : (label || btn.dataset.label); }
+const AB_DEFAULT_ABOUT = "I'm Punit Kundu, a fast bowler from Haryana, founder of Kundu Naturals and an AI developer. This blog shares practical, beginner-friendly ideas on cricket and fast bowling training, digital marketing with AI, organic food and AI tools. Posts are researched with AI assistance and checked by me.";
+const AB_DEFAULTS = {enabled:false,mode:'draft',about_blog:AB_DEFAULT_ABOUT,default_category:'',default_target_reader:'Beginners and students',default_language:'English',default_author:'Punit Kundu',default_publish_time:'09:00'};
+let abLoadErrors = [];
+function abSetBtnLoading(btn, loading, label){ if(!btn) return; if(!btn.dataset.label) btn.dataset.label = label || btn.textContent; btn.disabled = !!loading; btn.classList.toggle('loading',!!loading); btn.textContent = loading ? 'Please wait...' : (label || btn.dataset.label); }
 function abTodayIST(){ const d = new Date(); const ist = new Date(d.toLocaleString('en-US', {timeZone:'Asia/Kolkata'})); const pad=n=>String(n).padStart(2,'0'); return ist.getFullYear()+'-'+pad(ist.getMonth()+1)+'-'+pad(ist.getDate()); }
 function abNowISTTime(){ const d = new Date(); const ist = new Date(d.toLocaleString('en-US', {timeZone:'Asia/Kolkata'})); const pad=n=>String(n).padStart(2,'0'); return pad(ist.getHours())+':'+pad(ist.getMinutes()); }
 function abFormatISTShort(iso){ if(!iso) return '—'; try{ const d = new Date(iso); return d.toLocaleString('en-IN', {timeZone:'Asia/Kolkata', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', hour12:true}); }catch(e){ return iso; } }
+function abFormatSchedule(date,time){
+  if(!date) return 'Not set';
+  const d = new Date(`${date}T${time||abSettings?.default_publish_time||'09:00'}:00+05:30`);
+  return Number.isNaN(d.getTime()) ? 'Not set' : d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true})+' IST';
+}
 function abAgo(iso){ if(!iso) return ''; const ms = Date.now() - new Date(iso).getTime(); const s = Math.floor(ms/1000); if(s<60) return 'just now'; const m = Math.floor(s/60); if(m<60) return m+'m ago'; const h = Math.floor(m/60); if(h<24) return h+'h ago'; const d = Math.floor(h/24); return d+'d ago'; }
 function abEscape(s){ return String(s??'').replace(/[&<>"]/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+async function abRequest(errorPrefix, request){
+  try{
+    const result = await request();
+    if(result?.error) throw result.error;
+    return result;
+  }catch(error){ toast(`${errorPrefix}: ${error.message||error}`,true); return null; }
+}
 async function loadAutoBlogData(){
   abSettings = null; abTopics = []; abRuns = []; abPosts = [];
-  try{ const r = await sb.from('auto_blog_settings').select('*').limit(1).maybeSingle(); if(!r.error) abSettings = r.data; }catch(e){ console.warn('settings load', e); }
-  try{ const r = await sb.from('topic_queue').select('*').order('created_at',{ascending:false}); if(!r.error) abTopics = r.data || []; }catch(e){ console.warn('topics load', e); }
-  try{ const r = await sb.from('auto_blog_run_log').select('*').order('run_at',{ascending:false}).limit(30); if(!r.error) abRuns = r.data || []; }catch(e){ console.warn('runs load', e); }
-  try{ const r = await sb.from('blog_posts').select('id,title,slug,status,category,tags,cover_url,cover_alt,created_at,published_at,updated_at,is_ai_generated,seo_score,focus_keyword,meta_description,excerpt').order('created_at',{ascending:false}).limit(60); if(!r.error) abPosts = r.data || []; }catch(e){ console.warn('posts load', e); }
+  abLoadErrors = [];
+  const load = async (label, query, assign) => {
+    try{
+      const {data,error} = await query;
+      if(error) throw error;
+      assign(data);
+    }catch(error){ abLoadErrors.push(`${label}: ${error.message||error}`); }
+  };
+  await Promise.all([
+    load('Settings',sb.from('auto_blog_settings').select('*').limit(1).maybeSingle(),data=>{abSettings=data;}),
+    load('Topics',sb.from('topic_queue').select('*').order('created_at',{ascending:false}),data=>{abTopics=data||[];}),
+    load('Run log',sb.from('auto_blog_run_log').select('*').order('run_at',{ascending:false}),data=>{abRuns=data||[];}),
+    load('Posts',sb.from('blog_posts').select('id,title,slug,status,category,tags,cover_url,cover_alt,created_at,published_at,updated_at,is_ai_generated,seo_score,focus_keyword,meta_description,excerpt').order('created_at',{ascending:false}),data=>{abPosts=data||[];})
+  ]);
 }
 async function renderAutoBlog(){
+  await loadAutoBlogData();
+  if(cur!=='auto_blog') return;
+  cnt.auto_blog = abTopics.length;
+  buildNav();
   const vc = $('view-container');
-  const s = abSettings || { enabled:false, mode:'draft', posts_per_week:3, publish_days:['Mon','Wed','Fri'], publish_time:'09:00', timezone:'Asia/Kolkata', daily_cap:1, about_blog:"", default_category:'', default_target_reader:'Beginners and students', default_language:'English', default_author:'Punit Kundu', default_publish_time:'09:00' };
-  if(!s.default_author) s.default_author = 'Punit Kundu'; if(!s.default_language) s.default_language = 'English'; if(!s.default_target_reader) s.default_target_reader = 'Beginners and students'; if(!s.default_publish_time) s.default_publish_time = s.publish_time || '09:00'; if(!s.about_blog) s.about_blog = "I'm Punit Kundu, a fast bowler from Haryana, founder of Kundu Naturals and an AI developer.";
+  const s = {...AB_DEFAULTS,...(abSettings||{})};
   const on = !!s.enabled;
-  const catOpts = (sel) => ['<option value="">No default (AI will pick)</option>', ...AB_CATEGORIES.map(c=>`<option value="${abEscape(c)}" ${sel===c?'selected':''}>${abEscape(c)}</option>`)].join('');
+  const catOpts = (sel, placeholder='No default (AI will pick)') => [`<option value="">${placeholder}</option>`, ...(sel&&!AB_CATEGORIES.some(([v])=>v===sel)?[`<option value="${abEscape(sel)}" selected>${abEscape(sel)}</option>`]:[]), ...AB_CATEGORIES.map(([v,label])=>`<option value="${v}" ${sel===v?'selected':''}>${abEscape(label)}</option>`)].join('');
   const langOpts = (sel) => ['English','Hindi','Hinglish'].map(l=>`<option value="${l}" ${sel===l?'selected':''}>${l}</option>`).join('');
   vc.innerHTML = `
 <section class="two">
-<div class="card"><div class="ch"><div><h2>About this blog</h2><p>Saved once. The AI receives this text for every post.</p></div><div class="sw"><span class="pill ${on?'ok':''}">${on?'Active':'Inactive'}</span><div class="toggle" id="ab-master-toggle" title="Auto Blog on/off" role="switch" aria-checked="${on}" tabindex="0"></div></div></div>
-<textarea rows="6">${abEscape(s.about_blog||'')}</textarea>
+<div class="card"><div class="ch"><div><h2>About this blog</h2><p>Saved once. The AI receives this text for every post.</p></div><div class="sw"><span class="pill ${on?'ok':''}" id="ab-state-pill">${on?'Active':'Inactive'}</span><div class="toggle ${on?'is-on':''}" id="ab-master-toggle" title="Auto Blog on/off" role="switch" aria-checked="${on}" tabindex="0"></div></div></div>
+<textarea id="ab-about" rows="6">${abEscape(s.about_blog??AB_DEFAULT_ABOUT)}</textarea>
 <p class="help">Plain text. Keep it honest and short.</p>
 <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="ab-reset-about">Reset</button><button class="btn pri" id="ab-save-about">Save</button></div></div>
 <div class="card stack">
@@ -601,7 +641,7 @@ async function renderAutoBlog(){
 <div class="ch"><div><h2>Topic queue</h2><p>Add topics. The automation publishes one due queued topic per run.</p></div><div class="row"><button class="btn" id="ab-suggest">Suggest 10 topics with AI</button><button class="btn pri" id="ab-add-topic">Add topic</button></div></div>
 <input id="ab-topic-input" placeholder="Example: How beginners can use AI to write better Instagram captions">
 <div class="fgrid" style="margin-top:16px">
-<div class="stack"><div><label>Category</label><select id="ab-topic-cat">${catOpts('')}</select></div><div><label>Publish date (IST)</label><input type="date" id="ab-topic-date"></div><div><label>Image URL <em>(optional, https)</em></label><input id="ab-topic-image" placeholder="https://"></div></div>
+<div class="stack"><div><label>Category</label><select id="ab-topic-cat">${catOpts('', 'Use default')}</select></div><div><label>Publish date (IST)</label><input type="date" id="ab-topic-date"></div><div><label>Image URL <em>(optional, https)</em></label><input id="ab-topic-image" placeholder="https://"></div></div>
 <div class="stack"><div><label>Target reader <em>(optional)</em></label><input id="ab-topic-reader" placeholder="Overrides the default for this topic"></div><div><label>Publish time (IST)</label><input type="time" id="ab-topic-time"></div><div><label>Image alt text <em>(optional)</em></label><input id="ab-topic-alt" placeholder="Leave empty to let AI write it"></div></div>
 </div>
 <p class="help">To upload an image file (jpg/png/webp, max 2 MB), add the topic first, then use "Upload" on the topic row.</p>
@@ -613,11 +653,11 @@ async function renderAutoBlog(){
 </section>
 <section class="card">
 <div class="ch"><div><h2>Published posts</h2><p>Edit published, draft or archived posts. Changes go live on the public blog after save.</p></div></div>
-<div class="filters"><input id="ab-post-search" placeholder="Search title, slug, category, tag"><select id="ab-post-status"><option>All statuses</option><option>Published</option><option>Draft</option><option>Archived</option></select><label class="chk"><input type="checkbox" id="ab-post-missing">Only posts with missing fields</label></div>
+<div class="filters"><input id="ab-post-search" placeholder="Search title, slug, category, tag"><select id="ab-post-status"><option value="all">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select><label class="chk"><input type="checkbox" id="ab-post-missing">Only posts with missing fields</label></div>
 <div class="grid" id="ab-posts-grid"></div>
 </section>
 `;
-  await loadAutoBlogData();
+  if(abLoadErrors.length) toast('Could not load Auto Blog data: '+abLoadErrors.join('; '),true);
   bindAutoBlogEvents();
   renderTopicRows();
   renderRunLog();
@@ -625,33 +665,37 @@ async function renderAutoBlog(){
 }
 function renderTopicRows(){
   const wrap = $('ab-topics-wrap'); if(!wrap) return;
-  if(!abTopics.length){ wrap.innerHTML = '<div class="empty">No topics yet. Add one above or click Suggest 10 topics with AI.</div>'; return; }
-  wrap.innerHTML = `<div class="thead"><span>Topic</span><span>Category</span><span>Schedule (IST)</span><span>Image</span><span>Status</span><span>Last check</span><span>Actions</span></div>${abTopics.map(t => {
+  const header = '<div class="thead"><span>Topic</span><span>Category</span><span>Schedule (IST)</span><span>Image</span><span>Status</span><span>Last check</span><span>Actions</span></div>';
+  if(!abTopics.length){ wrap.innerHTML = `${header}<div class="empty">No topics yet. Add one above or click Suggest 10 topics with AI.</div>`; return; }
+  wrap.innerHTML = `${header}${abTopics.map(t => {
     const status = t.status || 'queued';
-    const pillClass = status==='used' ? 'badge-ok' : status==='skipped' ? 'badge-warn' : 'badge-info';
-    const pillLabel = status==='used' ? 'Published' : status==='skipped' ? 'Skipped' : 'Queued';
+    const pillClass = status==='used'||status==='published' ? 'ok' : status==='skipped' ? 'warn' : 'info';
+    const pillLabel = status==='used'||status==='published' ? 'Published' : status==='skipped' ? 'Skipped' : 'Queued';
+    const scheduledAt = t.schedule_date ? new Date(`${t.schedule_date}T${t.schedule_time||abSettings?.default_publish_time||'09:00'}:00+05:30`).getTime() : null;
+    const isPast = scheduledAt !== null && scheduledAt < Date.now();
+    const scheduleLabel = abFormatSchedule(t.schedule_date,t.schedule_time);
     return `<div class="trow" data-topic-id="${t.id}">
-<div><div class="ttl">${abEscape(t.topic||'')}</div><div class="meta">Focus keyword: ${abEscape(t.focus_keyword||'—')}<br>Added ${abAgo(t.created_at)}</div><label style="margin:8px 0 4px;font-size:12px">Target reader</label><div class="inl"><input placeholder="Use default" value="${abEscape(t.target_reader||'')}"><button class="btn sm" data-action="save-reader">Save</button></div></div>
+<div><div class="ttl">${abEscape(t.topic||'')}</div><div class="meta">Focus keyword: ${abEscape(t.focus_keyword||'—')}<br>Added ${abAgo(t.created_at)}</div><label style="margin:8px 0 4px;font-size:12px">Target reader</label><div class="inl"><input data-field="target_reader" placeholder="Use default" value="${abEscape(t.target_reader||'')}"><button class="btn sm" data-action="save-reader">Save</button></div></div>
 <div><select data-field="category">${catOptsTopic(t.category||'')}</select></div>
-<div class="sched"><input type="date" data-field="schedule_date" value="${abEscape(t.schedule_date||'')}"><input type="time" data-field="schedule_time" value="${abEscape(t.schedule_time||'')}"><button class="btn sm" data-action="save-schedule">Save</button><div class="when">${abEscape(t.schedule_date||'Not set')} ${abEscape(t.schedule_time||'')}</div></div>
-<div class="imgcell">${t.image_url ? `<div class="thumb" style="background-image:url('${abEscape(t.image_url)}');background-size:cover;background-position:center">${abEscape((t.topic||'').slice(0,24))}</div>` : `<div class="thumb none">No image (placeholder)</div>`}<div class="acts">${t.image_url ? '<button class="btn sm" data-action="remove-image">Remove</button>' : ''}<button class="btn sm" data-action="upload-image">Upload</button></div><div class="inl" style="margin:0"><input data-field="image_url" placeholder="https://" value="${abEscape(t.image_url||'')}"><button class="btn sm" data-action="save-url">Save URL</button></div><div class="inl" style="margin:0"><input data-field="image_alt" placeholder="Alt text (optional)" value="${abEscape(t.image_alt||'')}"><button class="btn sm" data-action="save-alt">Save alt</button></div></div>
+<div class="sched"><input type="date" data-field="schedule_date" value="${abEscape(t.schedule_date||'')}"><input type="time" data-field="schedule_time" value="${abEscape(t.schedule_time||'')}"><button class="btn sm" data-action="save-schedule">Save</button><div class="when">${abEscape(scheduleLabel)}</div>${isPast?'<div class="warn-t">Past time (IST)</div>':''}</div>
+<div class="imgcell">${t.image_url ? `<div class="thumb"><img src="${abEscape(t.image_url)}" alt="${abEscape(t.image_alt||t.topic||'')}"></div>` : `<div class="thumb none">No image (placeholder)</div>`}<div class="acts"><button class="btn sm" data-action="upload-image">Upload</button>${t.image_url ? '<button class="btn sm" data-action="remove-image">Remove</button>' : ''}</div><div class="inl" style="margin:0"><input data-field="image_url" placeholder="https://" value="${abEscape(t.image_url||'')}"><button class="btn sm" data-action="save-url">Save URL</button></div><div class="inl" style="margin:0"><input data-field="image_alt" placeholder="Alt text (optional)" value="${abEscape(t.image_alt||'')}"><button class="btn sm" data-action="save-alt">Save alt</button></div></div>
 <div><span class="pill ${pillClass}">${esc(pillLabel)}</span></div>
 <div class="meta" style="margin:0">${t.last_checked_at ? abFormatISTShort(t.last_checked_at) : (t.used_at ? abFormatISTShort(t.used_at) : '—')}</div>
-<div class="acts"><button class="ib" data-action="run-topic" title="Run now">&#9654;</button><button class="ib" data-action="edit-topic" title="Edit">&#9998;</button><button class="ib" data-action="skip-topic" title="${status==='skipped'?'Unskip':'Skip'}">${status==='skipped'?'&#8634;':'&#10515;'}</button><button class="ib del" data-action="delete-topic" title="Delete">&#10005;</button></div>
+<div class="acts topic-actions"><button class="ib" data-action="run-topic" title="Run now">Run</button><button class="ib" data-action="edit-topic" title="Edit">Edit</button><button class="ib" data-action="skip-topic" title="${status==='skipped'?'Unskip':'Skip'}">${status==='skipped'?'Unskip':'Skip'}</button><button class="ib del" data-action="delete-topic" title="Delete">Delete</button></div>
 </div>`;
-  }).join('')}</div>`;
+  }).join('')}`;
   bindTopicRowEvents();
 }
-function catOptsTopic(sel){ return ['<option value="">Use default</option>', ...AB_CATEGORIES.map(c=>`<option value="${abEscape(c)}" ${sel===c?'selected':''}>${abEscape(c)}</option>`)].join(''); }
+function catOptsTopic(sel){ return ['<option value="">Use default</option>', ...(sel&&!AB_CATEGORIES.some(([v])=>v===sel)?[`<option value="${abEscape(sel)}" selected>${abEscape(sel)}</option>`]:[]), ...AB_CATEGORIES.map(([v,label])=>`<option value="${v}" ${sel===v?'selected':''}>${abEscape(label)}</option>`)].join(''); }
 function bindTopicRowEvents(){
   document.querySelectorAll('[data-action="save-reader"]').forEach(btn=>{
     btn.onclick = async () => {
       const row = btn.closest('[data-topic-id]'); const id = row.dataset.topicId;
       const val = row.querySelector('[data-field="target_reader"]').value.trim();
       abSetBtnLoading(btn,true,'Saving...');
-      const {error} = await sb.from('topic_queue').update({target_reader: val || null}).eq('id', id);
+      const result = await abRequest('Target reader save failed',()=>sb.from('topic_queue').update({target_reader: val || null}).eq('id', id));
       abSetBtnLoading(btn,false,'Save');
-      if(error){ toast('Save failed: '+error.message, true); return; }
+      if(!result) return;
       const t = abTopics.find(x=>x.id===id); if(t) t.target_reader = val || null;
       toast('Target reader saved');
     };
@@ -660,8 +704,10 @@ function bindTopicRowEvents(){
     sel.onchange = async () => {
       const row = sel.closest('[data-topic-id]'); const id = row.dataset.topicId;
       const val = sel.value || null;
-      const {error} = await sb.from('topic_queue').update({category: val}).eq('id', id);
-      if(error){ toast('Category save failed: '+error.message, true); return; }
+      sel.disabled=true;
+      const result = await abRequest('Category save failed',()=>sb.from('topic_queue').update({category: val}).eq('id', id));
+      sel.disabled=false;
+      if(!result) return;
       const t = abTopics.find(x=>x.id===id); if(t) t.category = val;
       toast('Category saved');
     };
@@ -672,9 +718,9 @@ function bindTopicRowEvents(){
       const date = row.querySelector('[data-field="schedule_date"]').value || null;
       const time = row.querySelector('[data-field="schedule_time"]').value || null;
       abSetBtnLoading(btn,true,'Saving...');
-      const {error} = await sb.from('topic_queue').update({schedule_date: date, schedule_time: time}).eq('id', id);
+      const result = await abRequest('Schedule save failed',()=>sb.from('topic_queue').update({schedule_date: date, schedule_time: time}).eq('id', id));
       abSetBtnLoading(btn,false,'Save');
-      if(error){ toast('Schedule save failed: '+error.message, true); return; }
+      if(!result) return;
       const t = abTopics.find(x=>x.id===id); if(t){ t.schedule_date=date; t.schedule_time=time; }
       toast('Schedule saved');
       renderTopicRows();
@@ -686,10 +732,10 @@ function bindTopicRowEvents(){
       const url = row.querySelector('[data-field="image_url"]').value.trim();
       if(url && !/^https:\/\//i.test(url)){ toast('Image URL must start with https://', true); return; }
       abSetBtnLoading(btn,true,'Saving...');
-      const {error} = await sb.from('topic_queue').update({image_url: url || null, image_source: url ? 'url' : null}).eq('id', id);
+      const result = await abRequest('Image URL save failed',()=>sb.from('topic_queue').update({image_url: url || null, image_source: url ? 'url' : null, image_path:null}).eq('id', id));
       abSetBtnLoading(btn,false,'Save URL');
-      if(error){ toast('Image URL save failed: '+error.message, true); return; }
-      const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=url||null; t.image_source=url?'url':null; }
+      if(!result) return;
+      const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=url||null; t.image_source=url?'url':null; t.image_path=null; }
       toast('Image URL saved');
       renderTopicRows();
     };
@@ -699,9 +745,9 @@ function bindTopicRowEvents(){
       const row = btn.closest('[data-topic-id]'); const id = row.dataset.topicId;
       const alt = row.querySelector('[data-field="image_alt"]').value.trim();
       abSetBtnLoading(btn,true,'Saving...');
-      const {error} = await sb.from('topic_queue').update({image_alt: alt || null}).eq('id', id);
+      const result = await abRequest('Alt text save failed',()=>sb.from('topic_queue').update({image_alt: alt || null}).eq('id', id));
       abSetBtnLoading(btn,false,'Save alt');
-      if(error){ toast('Alt save failed: '+error.message, true); return; }
+      if(!result) return;
       const t = abTopics.find(x=>x.id===id); if(t) t.image_alt = alt || null;
       toast('Alt text saved');
     };
@@ -710,10 +756,10 @@ function bindTopicRowEvents(){
     btn.onclick = async () => {
       const row = btn.closest('[data-topic-id]'); const id = row.dataset.topicId;
       abSetBtnLoading(btn,true,'Removing...');
-      const {error} = await sb.from('topic_queue').update({image_url: null, image_source: null}).eq('id', id);
+      const result = await abRequest('Image remove failed',()=>sb.from('topic_queue').update({image_url: null, image_source: null, image_path:null}).eq('id', id));
       abSetBtnLoading(btn,false,'Remove');
-      if(error){ toast('Remove failed: '+error.message, true); return; }
-      const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=null; t.image_source=null; }
+      if(!result) return;
+      const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=null; t.image_source=null; t.image_path=null; }
       toast('Image removed');
       renderTopicRows();
     };
@@ -724,13 +770,13 @@ function bindTopicRowEvents(){
       const fileInput = document.createElement('input');
       fileInput.type = 'file'; fileInput.accept = 'image/jpeg,image/png,image/webp'; fileInput.style.display='none';
       document.body.appendChild(fileInput);
-      fileInput.click();
+      const cleanup = () => { if(fileInput.isConnected) fileInput.remove(); };
       fileInput.onchange = async (e) => {
         const file = e.target.files && e.target.files[0];
-        if(!file) { document.body.removeChild(fileInput); return; }
+        if(!file) { cleanup(); return; }
         const okTypes = ['image/jpeg','image/png','image/webp'];
-        if(!okTypes.includes(file.type)){ toast('Only jpg, png, webp allowed', true); document.body.removeChild(fileInput); return; }
-        if(file.size > 2*1024*1024){ toast('Image must be 2 MB or less', true); document.body.removeChild(fileInput); return; }
+        if(!okTypes.includes(file.type)){ toast('Only jpg, png, webp allowed', true); cleanup(); return; }
+        if(file.size > 2*1024*1024){ toast('Image must be 2 MB or less', true); cleanup(); return; }
         abSetBtnLoading(btn,true,'Uploading...');
         try{
           const ext = (file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -740,16 +786,18 @@ function bindTopicRowEvents(){
           const pub = sb.storage.from(AB_BUCKET).getPublicUrl(path);
           const url = pub?.data?.publicUrl;
           if(!url) throw new Error('Could not get public URL');
-          const {error} = await sb.from('topic_queue').update({image_url:url, image_source:'upload'}).eq('id', id);
+          const {error} = await sb.from('topic_queue').update({image_url:url, image_source:'upload', image_path:path}).eq('id', id);
           if(error) throw error;
-          const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=url; t.image_source='upload'; }
+          const t = abTopics.find(x=>x.id===id); if(t){ t.image_url=url; t.image_source='upload'; t.image_path=path; }
           toast('Image uploaded');
           renderTopicRows();
-        }catch(err){ console.error(err); toast('Upload failed: ' + (err.message||err), true); }finally{
+        }catch(err){ toast('Upload failed: ' + (err.message||err), true); }finally{
           abSetBtnLoading(btn,false,'Upload');
-          document.body.removeChild(fileInput);
+          cleanup();
         }
       };
+      fileInput.oncancel = cleanup;
+      fileInput.click();
     };
   });
   document.querySelectorAll('[data-action="delete-topic"]').forEach(btn=>{
@@ -757,8 +805,9 @@ function bindTopicRowEvents(){
       const row = btn.closest('[data-topic-id]'); const id = row.dataset.topicId;
       if(!confirm('Delete this topic? This cannot be undone.')) return;
       abSetBtnLoading(btn,true,'...');
-      const {error} = await sb.from('topic_queue').delete().eq('id', id);
-      if(error){ abSetBtnLoading(btn,false,'X'); toast('Delete failed: '+error.message, true); return; }
+      const result = await abRequest('Delete failed',()=>sb.from('topic_queue').delete().eq('id', id));
+      abSetBtnLoading(btn,false,'Delete');
+      if(!result) return;
       abTopics = abTopics.filter(x=>x.id!==id);
       toast('Topic deleted');
       renderTopicRows();
@@ -769,8 +818,10 @@ function bindTopicRowEvents(){
       const row = btn.closest('[data-topic-id]'); const id = row.dataset.topicId;
       const t = abTopics.find(x=>x.id===id);
       const newStatus = (t && t.status==='skipped') ? 'queued' : 'skipped';
-      const {error} = await sb.from('topic_queue').update({status:newStatus}).eq('id', id);
-      if(error){ toast('Update failed: '+error.message, true); return; }
+      abSetBtnLoading(btn,true,newStatus==='skipped'?'Skipping...':'Restoring...');
+      const result = await abRequest('Topic status update failed',()=>sb.from('topic_queue').update({status:newStatus}).eq('id', id));
+      abSetBtnLoading(btn,false,newStatus==='skipped'?'Skip':'Unskip');
+      if(!result) return;
       if(t) t.status = newStatus;
       toast(newStatus==='skipped' ? 'Topic skipped' : 'Topic re-queued');
       renderTopicRows();
@@ -784,8 +835,10 @@ function bindTopicRowEvents(){
       if(newTitle === null) return;
       const v = newTitle.trim();
       if(!v){ toast('Topic title cannot be empty', true); return; }
-      const {error} = await sb.from('topic_queue').update({topic:v}).eq('id', id);
-      if(error){ toast('Edit failed: '+error.message, true); return; }
+      abSetBtnLoading(btn,true,'Saving...');
+      const result = await abRequest('Edit failed',()=>sb.from('topic_queue').update({topic:v}).eq('id', id));
+      abSetBtnLoading(btn,false,'Edit');
+      if(!result) return;
       t.topic = v;
       toast('Topic updated');
       renderTopicRows();
@@ -800,13 +853,18 @@ function bindTopicRowEvents(){
 }
 function renderRunLog(){
   const wrap = $('ab-log-wrap'); if(!wrap) return;
-  if(!abRuns.length){ wrap.innerHTML = '<div class="empty">No runs yet. Click Run agent now to test.</div>'; return; }
-  wrap.innerHTML = `<div class="lhead"><span>Time</span><span>Topic</span><span>Result</span><span>Post</span></div>${abRuns.map(r => {
+  const header = '<div class="lhead"><span>Time</span><span>Topic</span><span>Result</span><span>Post</span></div>';
+  if(!abRuns.length){ wrap.innerHTML = `${header}<div class="empty">No runs yet. Click Run agent now to test.</div>`; return; }
+  wrap.innerHTML = `${header}${abRuns.map(r => {
+    const result = (r.result||'').toLowerCase();
     const status = (r.status||'').toLowerCase();
-    const pillClass = status==='success' || status==='published' ? 'badge-ok' : status==='draft' ? 'badge-warn' : status==='failed' ? 'badge-bad' : 'badge-info';
-    const pillLabel = status==='success' ? 'Success' : status==='published' ? 'Published' : status==='draft' ? 'Draft' : status==='failed' ? 'Failed' : (r.status||'—');
+    const isFailed = result==='failed' || status==='failed';
+    const isDraft = result==='draft_saved' || status==='draft';
+    const isSuccess = !isFailed && !isDraft && (result==='success' || status==='published');
+    const pillClass = isSuccess ? 'ok' : isDraft ? 'warn' : isFailed ? 'bad' : 'info';
+    const pillLabel = isSuccess ? 'Success' : isDraft ? 'Draft' : isFailed ? 'Failed' : result==='skipped' ? 'Skipped' : (r.status||'—');
     return `<div class="lrow"><span>${abEscape(abFormatISTShort(r.run_at))}<small>${abEscape(abAgo(r.run_at))}</small></span><span>${abEscape(r.topic || '—')}</span><span><span class="pill ${pillClass}">${esc(pillLabel)}</span> ${r.errors ? `<small style="display:inline">${abEscape(String(r.errors).slice(0,120))}</small>` : ''}</span><span>${r.post_slug ? `<a href="/blog/${encodeURIComponent(r.post_slug)}" target="_blank" rel="noopener">${abEscape(r.post_title || r.post_slug)}</a>` : (r.post_title ? abEscape(r.post_title) : '<span style="color:var(--muted)">—</span>')}</span></div>`;
-  }).join('')}</div>`;
+  }).join('')}`;
 }
 function abPostMissingFields(p){ const missing=[]; if(!p.cover_url) missing.push('cover'); if(!p.meta_description) missing.push('meta'); if(!p.focus_keyword) missing.push('keyword'); if(!p.excerpt) missing.push('excerpt'); if(!p.category) missing.push('category'); return missing; }
 function renderPostsGrid(){
@@ -818,14 +876,16 @@ function renderPostsGrid(){
   if(st !== 'all') items = items.filter(p => (p.status||'') === st);
   if(q) items = items.filter(p => [p.title,p.slug,p.category,p.tags,p.excerpt].join(' ').toLowerCase().includes(q));
   if(onlyMissing) items = items.filter(p => abPostMissingFields(p).length>0);
-  if(!items.length){ grid.innerHTML = '<div class="empty">No posts found.</div>'; return; }
+  if(!items.length){ grid.innerHTML = `<div class="empty">${abPosts.length?'No posts found.':'No posts yet.'}</div>`; return; }
   grid.innerHTML = items.map(p => {
     const status = p.status || 'draft';
-    const badgeClass = status==='published' ? 'badge-ok' : status==='draft' ? 'badge-warn' : 'badge-info';
+    const badgeClass = status==='published' ? 'ok' : status==='draft' ? 'warn' : 'info';
     const dateStr = (p.published_at || p.created_at) ? new Date(p.published_at || p.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}) : '';
+    const categoryName = GROUP[p.category] || p.category || 'Uncategorized';
+    const missing = abPostMissingFields(p);
     return `<article class="post">
 <div class="cover">${p.cover_url ? `<img src="${abEscape(p.cover_url)}" alt="${abEscape(p.title)}" style="width:100%;height:100%;object-fit:cover">` : abEscape((p.title||'Untitled').slice(0,60))}</div>
-<div class="pb"><div class="row"><span class="pill ${badgeClass}">${esc(status.charAt(0).toUpperCase()+status.slice(1))}</span>${p.is_ai_generated ? ' <span class="pill badge-info" style="font-size:10px;padding:2px 6px">AI</span>' : ''}</div><h3 style="margin:4px 0">${abEscape(p.title||'Untitled')}</h3><div class="meta" style="margin:0">${abEscape(p.category||'Uncategorized')} &middot; ${abEscape(dateStr)}</div><div class="row"><button class="btn sm" data-edit-post="${p.id}">Edit</button><a class="btn sm" href="/blog/${encodeURIComponent(p.slug||'')}" target="_blank" rel="noopener">View</a></div></div>
+<div class="pb"><div class="row"><span class="pill ${badgeClass}">${esc(status.charAt(0).toUpperCase()+status.slice(1))}</span>${p.is_ai_generated ? ' <span class="pill info">Auto</span>' : ''}${missing.length ? ' <span class="pill warn">Missing fields</span>' : ''}</div><h3 style="margin:4px 0">${abEscape(p.title||'Untitled')}</h3><div class="meta" style="margin:0">${abEscape(categoryName)} &middot; ${abEscape(dateStr)}</div><div class="row"><button class="btn sm" data-edit-post="${p.id}">Edit</button><a class="btn sm" href="/blog/${encodeURIComponent(p.slug||'')}" target="_blank" rel="noopener">View</a></div></div>
 </article>`;
   }).join('');
   grid.querySelectorAll('[data-edit-post]').forEach(btn=>{
@@ -843,28 +903,32 @@ async function bindAutoBlogEvents(){
     const flip = async () => {
       const newVal = !abSettings?.enabled;
       toggle.setAttribute('aria-checked', String(newVal));
+      toggle.classList.add('loading');
+      toggle.setAttribute('aria-busy','true');
       const res = await saveAutoBlogSettings({enabled:newVal}, true);
-      if(!res.ok){ toggle.setAttribute('aria-checked', String(!newVal)); }
-      renderTopicRows();
+      toggle.classList.remove('loading');
+      toggle.removeAttribute('aria-busy');
+      if(!res.ok){ toggle.setAttribute('aria-checked', String(!newVal)); toast('Could not update Auto Blog: '+(res.error?.message||res.error||'Unknown error'),true); return; }
+      toggle.classList.toggle('is-on',newVal);
+      const statePill=$('ab-state-pill'); statePill.textContent=newVal?'Active':'Inactive'; statePill.classList.toggle('ok',newVal);
+      toast(`Auto Blog ${newVal?'enabled':'disabled'}`);
     };
     toggle.onclick = flip;
     toggle.onkeydown = (e)=>{ if(e.key==='Enter'||e.key===' ') { e.preventDefault(); flip(); } };
   }
   $('ab-save-about').onclick = async () => {
     const btn = $('ab-save-about'); abSetBtnLoading(btn,true,'Saving...');
-    const ok = await saveAutoBlogSettings({about_blog: $('ab-about').value.trim()});
+    const ok = await saveAutoBlogSettings({about_blog: $('ab-about').value});
     abSetBtnLoading(btn,false,'Save');
     if(ok.ok) toast('About saved');
   };
   $('ab-reset-about').onclick = () => {
-    const def = "I'm Punit Kundu, a fast bowler from Haryana, founder of Kundu Naturals and an AI developer. This blog shares practical, beginner-friendly ideas on cricket and fast bowling training, digital marketing with AI, organic food and AI tools. Posts are researched with AI assistance and checked by me.";
-    $('ab-about').value = def;
+    $('ab-about').value = AB_DEFAULT_ABOUT;
     toast('Reset to default (click Save to keep)');
   };
-  $('ab-mode').onchange = () => { const v = $('ab-mode').value; };
   $('ab-save-settings').onclick = async () => {
     const btn = $('ab-save-settings');
-    const payload = { default_category: $('ab-default-category').value || null, default_target_reader: $('ab-default-target').value.trim() || 'Beginners and students', default_language: $('ab-default-lang').value || 'English', default_author: $('ab-default-author').value.trim() || 'Punit Kundu', default_publish_time: $('ab-default-time').value || '09:00', mode: $('ab-mode').value || 'draft', posts_per_week: Math.max(1, Math.min(7, parseInt($('ab-per-week').value||'3',10))), daily_cap: Math.max(1, Math.min(10, parseInt($('ab-daily-cap').value||'1',10))), timezone: 'Asia/Kolkata' };
+    const payload = { default_category: $('ab-default-category').value || null, default_target_reader: $('ab-default-target').value.trim() || 'Beginners and students', default_language: $('ab-default-lang').value || 'English', default_author: $('ab-default-author').value.trim() || 'Punit Kundu', default_publish_time: $('ab-default-time').value || '09:00', mode: $('ab-mode').value || 'draft', timezone: 'Asia/Kolkata' };
     abSetBtnLoading(btn,true,'Saving...');
     const res = await saveAutoBlogSettings(payload);
     abSetBtnLoading(btn,false,'Save settings');
@@ -875,12 +939,13 @@ async function bindAutoBlogEvents(){
     if(!topic){ toast('Enter a topic first', true); $('ab-topic-input').focus(); return; }
     const imgUrl = $('ab-topic-image').value.trim();
     if(imgUrl && !/^https:\/\//i.test(imgUrl)){ toast('Image URL must start with https://', true); return; }
-    const payload = { topic, category: $('ab-topic-cat').value || null, target_reader: $('ab-topic-reader').value.trim() || null, schedule_date: $('ab-topic-date').value || null, schedule_time: $('ab-topic-time').value || null, image_url: imgUrl || null, image_source: imgUrl ? 'url' : null, image_alt: $('ab-topic-alt').value.trim() || null, focus_keyword: $('ab-topic-keyword').value.trim() || null, language: $('ab-topic-lang').value || (abSettings?.default_language || 'English'), status: 'queued', source: 'manual' };
+    const payload = { topic, category: $('ab-topic-cat').value || null, target_reader: $('ab-topic-reader').value.trim() || null, schedule_date: $('ab-topic-date').value || null, schedule_time: $('ab-topic-time').value || null, image_url: imgUrl || null, image_source: imgUrl ? 'url' : null, image_path:null, image_alt: $('ab-topic-alt').value.trim() || null, focus_keyword: topic, language: abSettings?.default_language || 'English', status: 'queued', source: 'manual' };
     abSetBtnLoading(btn,true,'Adding...');
-    const {data, error} = await sb.from('topic_queue').insert(payload).select('*').single();
+    const result = await abRequest('Add topic failed',()=>sb.from('topic_queue').insert(payload).select('*').single());
     abSetBtnLoading(btn,false,'Add topic');
-    if(error){ toast('Add failed: '+error.message, true); return; }
-    abTopics.unshift(data); $('ab-topic-input').value='';
+    if(!result) return;
+    abTopics.unshift(result.data); $('ab-topic-input').value='';
+    $('ab-topic-cat').value=''; $('ab-topic-reader').value=''; $('ab-topic-date').value=''; $('ab-topic-time').value=''; $('ab-topic-image').value=''; $('ab-topic-alt').value='';
     toast('Topic added'); renderTopicRows();
   };
   $('ab-suggest').onclick = async () => {
@@ -889,16 +954,22 @@ async function bindAutoBlogEvents(){
       const {data, error} = await sb.functions.invoke('auto-blog-agent', { body: { action: 'suggest_topics', count: 10, system: `You are Punit Kundu's Blog Agent topic researcher. Suggest 10 SEO-friendly blog post topics in niches: cricket, fast bowling, fitness, injury prevention, digital marketing with AI, organic food, AI tools. Return ONLY a JSON array of objects: { topic, focus_keyword, category, language }.`, user: `Suggest 10 unique blog post topics for Punit Kundu's blog. Focus on: fast bowling, cricket fitness, injury prevention, AI in digital marketing, organic food, AI video editing tools. For each provide: topic title, focus keyword, category, language. Return as JSON array only.` } });
       if(error) throw error;
       if(data?.error) throw new Error(data.error);
-      const suggestions = data?.topics || data?.suggestions || [];
+      const suggestions = (data?.topics || data?.suggestions || []).slice(0,10);
       if(!suggestions.length){ toast('No suggestions returned', true); return; }
-      const rows = suggestions.map(s => ({ topic: typeof s === 'string' ? s : (s.topic || s.title || ''), focus_keyword: typeof s === 'object' ? (s.focus_keyword || s.keyword || null) : null, category: typeof s === 'object' ? (s.category || null) : null, language: abSettings?.default_language || 'English', status: 'queued', source: 'ai_suggested' })).filter(r=>r.topic);
+      const rows = suggestions.map(s => {
+        const topic = typeof s === 'string' ? s : (s.topic || s.title || '');
+        const categoryText = typeof s === 'object' ? (s.category || '') : '';
+        const category = AB_CATEGORIES.find(([value,label])=>value.toLowerCase()===String(categoryText).toLowerCase()||label.toLowerCase()===String(categoryText).toLowerCase())?.[0] || null;
+        const proposedLanguage = typeof s==='object'&&['English','Hindi','Hinglish'].includes(s.language) ? s.language : abSettings?.default_language||'English';
+        return {topic,focus_keyword:typeof s==='object'?(s.focus_keyword||s.keyword||topic):topic,category,language:proposedLanguage,status:'queued',source:'ai_suggested'};
+      }).filter(r=>r.topic);
       if(!rows.length){ toast('No valid suggestions returned', true); return; }
-      const ins = await sb.from('topic_queue').insert(rows).select('*');
-      if(ins.error) throw ins.error;
+      const ins = await abRequest('Suggest failed',()=>sb.from('topic_queue').insert(rows).select('*'));
+      if(!ins) return;
       abTopics = [...(ins.data||[]), ...abTopics];
       toast(`${(ins.data||[]).length} topics added`);
       renderTopicRows();
-    }catch(err){ console.error(err); toast('Suggest failed: ' + (err.message||err), true); }finally{ abSetBtnLoading(btn,false,'Suggest 10 topics with AI'); }
+    }catch(err){ toast('Suggest failed: ' + (err.message||err), true); }finally{ abSetBtnLoading(btn,false,'Suggest 10 topics with AI'); }
   };
   $('ab-run-now').onclick = async () => { await runAutoBlogAgent(null, $('ab-run-now')); };
   $('ab-post-search').oninput = () => renderPostsGrid();
@@ -907,20 +978,9 @@ async function bindAutoBlogEvents(){
 }
 async function saveAutoBlogSettings(patch, silent){
   try{
-    const payload = { ...patch };
+    const payload = {...patch};
     if('default_author' in payload && !payload.default_author) payload.default_author = 'Punit Kundu';
-    let res;
-    if(abSettings && abSettings.id){
-      res = await sb.from('auto_blog_settings').update(payload).eq('id', abSettings.id).select('*').single();
-    } else {
-      res = await sb.from('auto_blog_settings').insert({ owner: 'Punit Kundu', ...payload }).select('*').single();
-    }
-    if(res.error){
-      const existing = await sb.from('auto_blog_settings').select('id').limit(1).maybeSingle();
-      if(existing.data?.id){
-        res = await sb.from('auto_blog_settings').update(payload).eq('id', existing.data.id).select('*').single();
-      }
-    }
+    const res = await sb.from('auto_blog_settings').upsert({id:abSettings?.id||1,...payload}).select('*').single();
     if(res.error){ if(!silent) toast('Save failed: '+res.error.message, true); return {ok:false, error:res.error}; }
     abSettings = res.data;
     return {ok:true, data:res.data};
@@ -928,8 +988,9 @@ async function saveAutoBlogSettings(patch, silent){
 }
 async function runAutoBlogAgent(topicId, btn){
   if(btn) abSetBtnLoading(btn,true,'Running...');
+  const startedAt = new Date().toISOString();
   try{
-    const body = topicId ? { action:'run_now', topic_id: topicId } : { action:'run_now' };
+    const body = topicId ? { action:'run_now', topic_id: topicId, force_run:true } : { action:'run_now', force_run:true };
     const {data, error} = await sb.functions.invoke('auto-blog-agent', { body });
     if(error) throw error;
     if(data?.error) throw new Error(data.error);
@@ -939,19 +1000,42 @@ async function runAutoBlogAgent(topicId, btn){
     renderTopicRows();
     renderRunLog();
     renderPostsGrid();
-  }catch(err){ console.error(err); toast('Run failed: ' + (err.message||err), true); }finally{ if(btn) abSetBtnLoading(btn,false, btn.id==='ab-run-now' ? 'Run agent now' : '&#9654;'); }
+  }catch(err){
+    let message = err.message||String(err);
+    if(err.context?.json){
+      try{ const detail=await err.context.json(); if(detail.error) message=detail.error; }
+      catch(detailError){ message += ` (${detailError.message||detailError})`; }
+    }
+    let logError = null;
+    try{
+      const recent = await sb.from('auto_blog_run_log').select('id').gte('run_at',startedAt).limit(1);
+      if(recent.error) throw recent.error;
+      if(!recent.data?.length){
+        const topic = abTopics.find(item=>item.id===topicId)?.topic || 'Run agent now';
+        const inserted = await sb.from('auto_blog_run_log').insert({topic,result:'failed',status:'failed',errors:message,ai_calls:0});
+        if(inserted.error) throw inserted.error;
+      }
+    }catch(error){ logError=error.message||String(error); }
+    await loadAutoBlogData();
+    renderTopicRows();
+    renderRunLog();
+    renderPostsGrid();
+    toast('Run failed: '+message+(logError?` (Could not record run: ${logError})`:''),true);
+  }finally{ if(btn) abSetBtnLoading(btn,false, btn.id==='ab-run-now' ? 'Run agent now' : 'Run'); }
 }
 
 /* ===== Router ===== */
 async function go(k){
   cur = k; closeDrawer(); buildNav();
+  const editor = $('editor');
+  if(editor) editor.hidden = true;
   const vc = $('view-container');
+  vc.hidden = false;
   vc.innerHTML = '';
   const isD = k === 'dashboard';
   const isAB = k === 'auto_blog';
   const isSettings = k === 'settings_page';
   const c = T[k] || {label:'Settings', desc:'Site settings.', one:'Item', order:'id'};
-  document.querySelectorAll('.top h1').forEach(h => h.textContent = isD ? 'Dashboard' : (isSettings ? 'Settings' : c.label));
   if(isD){ renderDashboard(); return; }
   if(isSettings){ renderSettings(); return; }
   if(isAB){ renderAutoBlog(); return; }

@@ -289,3 +289,16 @@ The Auto Blog Agent is a new Edge Function (`auto-blog-agent`) plus admin UI tha
 3. Run schema.sql migration block (new tables + blog_posts extensions) in Supabase SQL Editor.
 4. (Optional) Set up pg_cron using the commented SQL block at the bottom of schema.sql.
 5. Open `/admin.html`, sign in, go to Blog → Auto Blog tab, enable and configure.
+
+## Admin shell and Auto Blog mockup rebuild
+
+The admin shell in `extracted/admin.html` uses the dark-green and gold mockup structure on every admin view: grouped navigation, live-site card, account/logout area, and the fixed welcome/search header. The Auto Blog view is rendered inside `#view-container` without an extra card wrapper. Its About card contains the saved full blog brief and master switch; the adjacent settings card persists default category, target reader, language, author, publish time, and automation mode.
+
+- Data remains in the existing tables: `auto_blog_settings`, `topic_queue`, `auto_blog_run_log`, and `blog_posts`. Do not rename them to `auto_blog_topics`, `auto_blog_runs`, or `posts`; those are not the table names in this project schema.
+- Topic controls persist category, target reader, IST date/time, image URL/alt text, status, and the uploaded image path. Uploads use the public `portfolio` storage bucket and accept JPG/PNG/WebP up to 2 MB. `image_source` and `image_path` are additive `topic_queue` columns in `extracted/supabase/schema.sql`.
+- The existing `auto-blog-agent` function receives the saved About brief and topic overrides, ignores queued topics until their IST schedule is due, and records the result in `auto_blog_run_log`. A per-topic Run action is an explicit manual override.
+- AI topic suggestions use the existing `auto-blog-agent` `suggest_topics` action; post editing continues to use the Blog Agent editor and its `ai-writer` function.
+- The Blog Agent editor host is part of `admin.html`; opening it hides the current view and closing it returns to Posts.
+- Re-run the additive SQL in `extracted/supabase/schema.sql` before using image uploads if the new topic columns are not present, and deploy `extracted/supabase/functions/auto-blog-agent/index.ts` after changing its schedule or prompt behavior.
+- Auto Blog page breakpoints follow the mockup: 1100 px for sidebar/settings layout, and 680 px for compact form/post grids. The topic and run tables scroll inside their own containers on narrow screens.
+- The final mockup rebuild keeps the global shell and Auto Blog styles scoped to `#app`, preserves the existing sidebar links/counters and Supabase handlers, and renders table headers with plain-text empty states when records are absent. The compact navigation opens from the hamburger on narrow screens.

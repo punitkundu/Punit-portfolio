@@ -291,24 +291,38 @@ serve(async (req) => {
     }
 
     // ---------- Pick topic ----------
+    const topicIsDue = (topic: any) => {
+      if (!topic.schedule_date) return true;
+      const publishTime = topic.schedule_time || settings.default_publish_time || settings.schedule_time || '09:00';
+      const scheduledAt = Date.parse(`${topic.schedule_date}T${publishTime}:00+05:30`);
+      return Number.isFinite(scheduledAt) && scheduledAt <= Date.now();
+    };
     let topicRow: any = null;
     if (topic_id) {
       const { data } = await sb.from('topic_queue').select('*').eq('id', topic_id).single();
       topicRow = data;
+      if (topicRow && !force_run && !topicIsDue(topicRow)) {
+        return json({ result: 'skipped', status: `Topic is scheduled for ${topicRow.schedule_date} ${topicRow.schedule_time || settings.default_publish_time || '09:00'} IST` });
+      }
     } else {
       const { data: topics } = await sb.from('topic_queue')
         .select('*')
         .eq('status', 'queued')
-        .order('created_at', { ascending: true })
-        .limit(1);
-      topicRow = topics?.[0];
+        .order('created_at', { ascending: true });
+      topicRow = (topics || []).find(topicIsDue) || null;
     }
 
     if (!topicRow) {
-      return json({ result: 'skipped', status: 'No queued topics available', errors: null });
+      const message = 'No due queued topics available';
+      await sb.from('auto_blog_run_log').insert({
+        topic: message, result: 'skipped', status: 'skipped', errors: null, ai_calls: 0,
+      });
+      return json({ result: 'skipped', status: message, errors: null });
     }
 
     const { topic, focus_keyword, language } = topicRow;
+    const targetReader = topicRow.target_reader || settings.default_target_reader || 'Beginners and students';
+    const aboutBlog = settings.about_blog || '';
 
     // ---------- Check duplicate title/slug against existing posts ----------
     const { data: existingPosts } = await sb.from('blog_posts').select('title, slug');
@@ -323,7 +337,7 @@ serve(async (req) => {
       aiCalls += 1;
     } catch (e) {
       // Mark topic as skipped on research failure
-      await sb.from('topic_queue').update({ status: 'skipped', reason: `Research failed: ${e.message}` }).eq('id', topicRow.id);
+      await sb.from('topic_queue').update({ status: 'skipped', reason: `Research failed: ${e.message}`, last_checked_at: new Date().toISOString() }).eq('id', topicRow.id);
       await sb.from('auto_blog_run_log').insert({
         topic, focus_keyword, result: 'failed', status: 'research_error',
         errors: e.message, ai_calls: aiCalls,
@@ -339,6 +353,8 @@ serve(async (req) => {
         `You are Punit Kundu's Blog Agent. Write a complete SEO blog post in ${language} for Punit Kundu (fast bowler, Kaithal Haryana, founder of Kundu Naturals, AI developer).
 
 STRICT RULES:
+- Blog brief: ${aboutBlog}
+- Target reader: ${targetReader}
 - Use ONLY facts from the RESEARCH FINDINGS above. Never invent stats, quotes, names, dates, or experiences.
 - Every statistic, date, name, or medical/fitness claim must reference a source from the list.
 - If a claim is not in the research, mark it "[needs verification]" or skip it.
@@ -351,7 +367,7 @@ STRICT RULES:
 - End with author box: Punit Kundu, fast bowler from Kaithal, Haryana.
 - For health/injury topics: add "[Add your real experience here]" placeholder and mark as draft-only.
 - Return JSON: { title, slug, excerpt, content, seo_title, meta_description, category, tags, faqs, facts, internal_links, headings, experience_notes, target_reader }`,
-        researchText + `\nFocus keyword: ${focus_keyword}\nTopic: ${topic}\nLanguage: ${language}`,
+        researchText + `\nFocus keyword: ${focus_keyword}\nTopic: ${topic}\nLanguage: ${language}\nTarget reader: ${targetReader}`,
         3000, 0.5
       );
       aiCalls += 1;
@@ -365,6 +381,8 @@ STRICT RULES:
     draft.focus_keyword = focus_keyword;
     draft.language = language;
     draft.topic = topic;
+    draft.category = topicRow.category || settings.default_category || draft.category;
+    draft.target_reader = targetReader;
     draft.sources = research.sources;
     draft.is_ai_generated = true;
     draft.sources_verified = false;
@@ -383,46 +401,48 @@ STRICT RULES:
     }
 
     // ---------- Cover image ----------
-    let coverUrl = '';
-    let coverAlt = '';
-    let coverSource = 'url';
+    let coverUrl = topicRow.image_url || '';
+    let coverAlt = topicRow.image_alt || '';
+    let coverSource = topicRow.image_source === 'upload' ? 'upload' : 'url';
     let imageWarning = '';
 
     // Try AI image generation (Gemini/Imagen) - if unavailable, fallback to stock
     const imagePrompt = buildImagePrompt(topic);
     let stockImage: { url: string; photographer: string; source_url: string } | null = null;
 
-    // Try Pexels first
-    stockImage = await pexelsSearch(`${topic} ${focus_keyword}`);
-    // Try Unsplash as fallback
-    if (!stockImage) stockImage = await unsplashSearch(`${topic} ${focus_keyword}`);
+    if (!coverUrl) {
+      // Try Pexels first
+      stockImage = await pexelsSearch(`${topic} ${focus_keyword}`);
+      // Try Unsplash as fallback
+      if (!stockImage) stockImage = await unsplashSearch(`${topic} ${focus_keyword}`);
 
-    if (stockImage) {
-      const validated = await validateImageUrl(stockImage.url);
-      if (validated.ok) {
-        // Download and upload to Supabase storage
-        try {
-          const imgResp = await fetch(stockImage.url);
-          if (!imgResp.ok) throw new Error('Image fetch failed');
-          const imgBytes = await imgResp.arrayBuffer();
-          const path = `auto-blog/${Date.now()}-${slugify(topic)}.webp`;
-          coverUrl = await uploadToStorage(sb, new Uint8Array(imgBytes), path, 'image/webp');
-          coverAlt = `Cover image for ${topic}`;
-          coverSource = 'upload';
-          if (!coverUrl) {
+      if (stockImage) {
+        const validated = await validateImageUrl(stockImage.url);
+        if (validated.ok) {
+          // Download and upload to Supabase storage
+          try {
+            const imgResp = await fetch(stockImage.url);
+            if (!imgResp.ok) throw new Error('Image fetch failed');
+            const imgBytes = await imgResp.arrayBuffer();
+            const path = `auto-blog/${Date.now()}-${slugify(topic)}.webp`;
+            coverUrl = await uploadToStorage(sb, new Uint8Array(imgBytes), path, 'image/webp');
+            coverAlt = `Cover image for ${topic}`;
+            coverSource = 'upload';
+            if (!coverUrl) {
+              coverUrl = stockImage.url;
+              imageWarning = 'Could not upload to storage, using direct stock URL.';
+            }
+          } catch {
             coverUrl = stockImage.url;
-            imageWarning = 'Could not upload to storage, using direct stock URL.';
+            imageWarning = 'Storage upload failed, using direct stock URL.';
           }
-        } catch {
+        } else {
+          imageWarning = 'Image URL validation failed.';
           coverUrl = stockImage.url;
-          imageWarning = 'Storage upload failed, using direct stock URL.';
         }
       } else {
-        imageWarning = 'Image URL validation failed.';
-        coverUrl = stockImage.url;
+        imageWarning = 'No stock image available (PEXELS_API_KEY or UNSPLASH_ACCESS_KEY not set).';
       }
-    } else {
-      imageWarning = 'No stock image available (PEXELS_API_KEY or UNSPLASH_ACCESS_KEY not set).';
     }
 
     draft.cover_url = coverUrl;
@@ -484,7 +504,7 @@ STRICT RULES:
       published: publishNow,
       published_at: publishNow ? now : null,
       updated_at: now,
-      author_name: 'Punit Kundu',
+      author_name: settings.default_author || 'Punit Kundu',
       read_minutes: Math.max(1, Math.round(((draft.content || '').split(/\s+/).filter(Boolean).length) / 200)),
       canonical_url: `/blog/${slug}`,
       noindex: false,
@@ -503,7 +523,7 @@ STRICT RULES:
 
     const { data: inserted, error: insertErr } = await sb.from('blog_posts').insert(obj).select().single();
     if (insertErr) {
-      await sb.from('topic_queue').update({ status: 'skipped', reason: `DB insert failed: ${insertErr.message}` }).eq('id', topicRow.id);
+      await sb.from('topic_queue').update({ status: 'skipped', reason: `DB insert failed: ${insertErr.message}`, last_checked_at: now }).eq('id', topicRow.id);
       await sb.from('auto_blog_run_log').insert({
         topic, focus_keyword, result: 'failed', status: 'db_error',
         errors: insertErr.message, ai_calls: aiCalls,
@@ -512,7 +532,7 @@ STRICT RULES:
     }
 
     // Mark topic as used
-    await sb.from('topic_queue').update({ status: 'used', used_at: now, used_for_post_id: inserted.id }).eq('id', topicRow.id);
+    await sb.from('topic_queue').update({ status: 'used', used_at: now, used_for_post_id: inserted.id, last_checked_at: now }).eq('id', topicRow.id);
 
     // Insert run log
     const runResult = publishNow ? 'success' : (quality.passed ? 'success' : 'draft_saved');
