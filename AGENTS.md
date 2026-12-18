@@ -302,3 +302,9 @@ The admin shell in `extracted/admin.html` uses the dark-green and gold mockup st
 - Re-run the additive SQL in `extracted/supabase/schema.sql` before using image uploads if the new topic columns are not present, and deploy `extracted/supabase/functions/auto-blog-agent/index.ts` after changing its schedule or prompt behavior.
 - Auto Blog page breakpoints follow the mockup: 1100 px for sidebar/settings layout, and 680 px for compact form/post grids. The topic and run tables scroll inside their own containers on narrow screens.
 - The final mockup rebuild keeps the global shell and Auto Blog styles scoped to `#app`, preserves the existing sidebar links/counters and Supabase handlers, and renders table headers with plain-text empty states when records are absent. The compact navigation opens from the hamburger on narrow screens.
+
+## Latest validation and image fallback fix
+
+- Fixed `extracted/blog.html` JavaScript syntax on both blog-card and article-cover image fallback handlers. The previous nested inline HTML/CSS fallback string contained invalid escaped quotes and could prevent the public blog script from parsing.
+- Replaced the complex fallback markup with `onerror="this.remove()"`; broken cover URLs now remove the broken image cleanly instead of crashing or corrupting the script.
+- Verified the public blog script with `node --check` after extracting it from `extracted/blog.html`.
