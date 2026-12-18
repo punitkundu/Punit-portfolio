@@ -1,0 +1,575 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
+const PEXELS_API_KEY = Deno.env.get('PEXELS_API_KEY');
+const UNSPLASH_ACCESS_KEY = Deno.env.get('UNSPLASH_ACCESS_KEY');
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
+const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const AUTO_BLOG_SECRET = Deno.env.get('AUTO_BLOG_SECRET'); // secret header for scheduler
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-auto-blog-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
+};
+
+function json(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+/* ---------- Gemini chat (no search) ---------- */
+async function geminiChat(system: string, user: string, maxTokens: number, temperature: number): Promise<string> {
+  if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not configured on the server');
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: system + '\n\n---\n\n' + user }] }],
+        generationConfig: { maxOutputTokens: maxTokens, temperature },
+      }),
+    }
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error?.message || `Gemini request failed (${response.status})`);
+  }
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+}
+
+/* ---------- Gemini with Google Search grounding (research) ---------- */
+async function geminiResearch(topic: string, focusKeyword: string, language: string): Promise<{ answer: string; sources: Array<{title: string; url: string; publisher: string}> }> {
+  if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not configured on the server');
+
+  const system = `You are a research assistant for Punit Kundu's blog. Punit is a fast bowler from Kaithal, Haryana, founder of Kundu Naturals (organic food), video editor and AI developer.
+
+Research rules (STRICT):
+- Use Google Search grounding to find CURRENT, REAL sources from the web.
+- Only use authoritative sources: official sports bodies, universities, established journals, reputable publishers, government health sites.
+- Never use social media, random blogs, or AI-generated content as the only source for a claim.
+- If sources are weak or contradictory, say so explicitly.
+- Never invent quotes, studies, statistics, links, or personal experiences.
+- Write in the language: ${language}.
+- Return EXACTLY this JSON shape, no markdown fences, no extra prose:
+{
+  "answer": "Summary of findings with claims backed by sources. Mention source titles/names inline where relevant.",
+  "sources": [
+    {"title": "Source title", "url": "https://actual-url.com", "publisher": "Publisher name"}
+  ]
+}`;
+
+  const user = `Research topic: ${topic}\nFocus keyword: ${focusKeyword}\nLanguage: ${language}\nFind authoritative sources and facts for a blog post.`;
+
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: system + '\n\n---\n\n' + user }] }],
+        tools: [{ googleSearchRetrieval: {} }],
+        generationConfig: { maxOutputTokens: 2500, temperature: 0.4 },
+      }),
+    }
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error?.message || `Gemini research failed (${response.status})`);
+  }
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  // Parse JSON from response
+  let parsed: any = {};
+  try { parsed = JSON.parse(text); } catch {
+    const m = text.match(/\{[\s\S]*\}/);
+    if (m) { try { parsed = JSON.parse(m[0]); } catch { parsed = {}; } }
+  }
+  return {
+    answer: parsed.answer || text,
+    sources: Array.isArray(parsed.sources) ? parsed.sources : [],
+  };
+}
+
+/* ---------- Generate cover image prompt ---------- */
+function buildImagePrompt(topic: string): string {
+  return `A clean, realistic, high-resolution blog cover image about: ${topic}. Photographic style, 16:9 aspect ratio, no text, no logos, no watermarks, no real people's faces, no copyrighted characters, no brands. Professional lighting, sharp focus, suitable as a blog header. 1200x630 composition.`;
+}
+
+/* ---------- Fetch cover image from Pexels ---------- */
+async function pexelsSearch(query: string): Promise<{ url: string; photographer: string; source_url: string } | null> {
+  if (!PEXELS_API_KEY) return null;
+  try {
+    const resp = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=5&orientation=landscape`, {
+      headers: { Authorization: PEXELS_API_KEY },
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const photos = data.photos || [];
+    if (!photos.length) return null;
+    const p = photos[0];
+    return {
+      url: p.src?.large || p.src?.medium || '',
+      photographer: p.photographer || 'Pexels photographer',
+      source_url: p.url || '',
+    };
+  } catch { return null; }
+}
+
+/* ---------- Fetch cover image from Unsplash ---------- */
+async function unsplashSearch(query: string): Promise<{ url: string; photographer: string; source_url: string } | null> {
+  if (!UNSPLASH_ACCESS_KEY) return null;
+  try {
+    const resp = await fetch(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=5&orientation=landscape`, {
+      headers: { Authorization: `Client-ID ${UNSPLASH_ACCESS_KEY}` },
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const results = data.results || [];
+    if (!results.length) return null;
+    const r = results[0];
+    return {
+      url: r.urls?.regular || r.urls?.small || '',
+      photographer: r.user?.name || 'Unsplash photographer',
+      source_url: r.links?.html || '',
+    };
+  } catch { return null; }
+}
+
+/* ---------- Validate image URL returns 200 with image content-type ---------- */
+async function validateImageUrl(url: string): Promise<{ ok: boolean; width?: number; height?: number; sizeKb?: number }> {
+  try {
+    const resp = await fetch(url, { method: 'HEAD' });
+    if (!resp.ok) return { ok: false };
+    const ct = resp.headers.get('content-type') || '';
+    if (!ct.startsWith('image/')) return { ok: false };
+    // Cannot get dimensions in Edge Function (no DOM). Assume valid if HEAD returns image.
+    return { ok: true };
+  } catch { return { ok: false }; }
+}
+
+/* ---------- Upload image to Supabase storage ---------- */
+async function uploadToStorage(sb: any, fileBytes: Uint8Array, path: string, contentType: string): Promise<string | null> {
+  const { error } = await sb.storage.from('portfolio').upload(path, fileBytes, { contentType, upsert: true });
+  if (error) return null;
+  const { data } = sb.storage.from('portfolio').getPublicUrl(path);
+  return data?.publicUrl || null;
+}
+
+/* ---------- Quality gate validation ---------- */
+function validateQuality(post: any, settings: any, existingSlugs: string[]): { passed: boolean; score: number; reasons: string[] } {
+  const reasons: string[] = [];
+  let score = 0;
+
+  const wordCount = (post.content || '').trim().split(/\s+/).filter(Boolean).length;
+  if (wordCount >= 800) score += 1; else reasons.push(`Article too short: ${wordCount} words (need 800+)`);
+
+  // SEO score checks (reuse 15-check logic simplified)
+  const kw = (post.focus_keyword || '').trim().toLowerCase();
+  const title = (post.title || '').trim();
+  const st = (post.seo_title || '').trim() || title;
+  const mdesc = (post.meta_description || '').trim();
+  const slug = (post.slug || '');
+  const body = post.content || '';
+  const first = body.split(/\s+/).slice(0, 130).join(' ').toLowerCase();
+  const h2s = (body.match(/^##\s+.+$/gm) || []);
+  const h1s = (body.match(/^#\s+.+$/gm) || []);
+  const imgs = (body.match(/!\[[^\]]*\]\([^)]*\)/g) || []);
+  const imgsWithAlt = imgs.filter(i => /^!\[[^\]]+\]\(/.test(i)).length;
+  const slugWords = slug.split('-').filter(Boolean).length;
+
+  const checks: [boolean, string][] = [
+    [kw && title.toLowerCase().includes(kw), 'Focus keyword in title'],
+    [kw && slug.toLowerCase().includes(kw.replace(/\s+/g, '-')), 'Focus keyword in slug'],
+    [kw && first.includes(kw), 'Focus keyword in first lines'],
+    [kw && h2s.some(h => h.toLowerCase().includes(kw)), 'Focus keyword in H2'],
+    [kw && mdesc.toLowerCase().includes(kw), 'Focus keyword in meta description'],
+    [st.length > 0 && st.length <= 60, 'SEO title <= 60 chars'],
+    [mdesc.length >= 140 && mdesc.length <= 160, 'Meta description 140-160 chars'],
+    [/^[a-z0-9-]+$/.test(slug) && slug.length > 0 && slug.length <= 60 && slugWords >= 3 && slugWords <= 6 && !existingSlugs.includes(slug), 'Slug valid & unique'],
+    [wordCount >= 800, 'At least 800 words'],
+    [h1s.length === 0 && (h2s.length >= 3), 'H2/H3 only, no H1, 3+ H2s'],
+    [!!post.cover_url && imgs.length === imgsWithAlt, 'Cover image present, all images have alt text'],
+    [Array.isArray(post.internal_links) && post.internal_links.length >= 2, '2+ internal links'],
+    [Array.isArray(post.faqs) && post.faqs.length >= 3, '3+ FAQs'],
+    [Array.isArray(post.sources) && post.sources.length >= 2, '2+ sources'],
+    [!/\[Add your/i.test(body) && !/\[placeholder/i.test(body) && !/placeholder/i.test(body), 'No placeholders'],
+  ];
+
+  for (const [pass, name] of checks) { if (pass) score += 1; else reasons.push(`Failed: ${name}`); }
+
+  // Source domain diversity
+  const domains = new Set((post.sources || []).map((s: any) => {
+    try { return new URL(s.url).hostname; } catch { return ''; }
+  }).filter(Boolean));
+  if (domains.size < 2) reasons.push('Need sources from at least 2 different domains');
+
+  // No banned/health auto-publish
+  const healthTerms = ['injury', 'injured', 'pain', 'treatment', 'dosage', 'medicine', 'doctor', 'physio', 'rehab'];
+  const isHealthTopic = healthTerms.some(t => (title + ' ' + body + ' ' + (post.focus_keyword || '')).toLowerCase().includes(t));
+  if (isHealthTopic && settings.mode === 'auto_publish') {
+    reasons.push('Health/injury topic detected: forced to Mode A (draft for approval), cannot auto-publish');
+  }
+
+  // Source URLs HTTP 200 check would be async; here we just note it
+  if (Array.isArray(post.sources) && post.sources.length > 0) {
+    // We'll verify URLs separately
+  }
+
+  return { passed: reasons.length === 0, score, reasons };
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405);
+  }
+
+  try {
+    const b = await req.json();
+    if (b.action === 'suggest_topics') {
+      // ---------- Auth: admin only for topic suggestion ----------
+      const authHeader = req.headers.get('Authorization');
+      let suggestUserId: string | null = null;
+      if (authHeader && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
+        try {
+          const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+          const { data: { user }, error: authErr } = await sbAdmin.auth.getUser(authHeader.replace('Bearer ', ''));
+          if (!authErr && user) suggestUserId = user.id;
+        } catch {}
+      }
+      if (!suggestUserId) {
+        return json({ error: 'Authentication required. Sign in as admin.' }, 401);
+      }
+      const { system, user } = b;
+      const text = await geminiChat(system, user, 1500, 0.6);
+      let topics: any[] = [];
+      try { topics = JSON.parse(text); } catch {
+        const m = text.match(/\[[\s\S]*\]/);
+        topics = m ? JSON.parse(m[0]) : [];
+      }
+      if (!Array.isArray(topics)) topics = [];
+      return json({ topics }, 200);
+    }
+
+    // ---------- Auth: admin OR scheduler secret ----------
+    const authHeader = req.headers.get('Authorization');
+    const secretHeader = req.headers.get('x-auto-blog-secret');
+    let userId: string | null = null;
+    let isScheduler = false;
+
+    if (secretHeader && AUTO_BLOG_SECRET && secretHeader === AUTO_BLOG_SECRET) {
+      isScheduler = true;
+      userId = 'scheduler';
+    } else if (authHeader && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
+      try {
+        const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+        const { data: { user }, error: authErr } = await sbAdmin.auth.getUser(authHeader.replace('Bearer ', ''));
+        if (!authErr && user) userId = user.id;
+      } catch {}
+    }
+    if (!userId) {
+      return json({ error: 'Authentication required. Sign in as admin or provide scheduler secret.' }, 401);
+    }
+
+    const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+
+    const { topic_id, force_run } = b;
+
+    // ---------- Load settings ----------
+    const { data: settings } = await sb.from('auto_blog_settings').select('*').eq('id', 1).single();
+    if (!settings) {
+      return json({ error: 'Auto blog settings not found. Run schema migration.' }, 500);
+    }
+    if (!settings.enabled && !force_run) {
+      return json({ error: 'Auto blog is disabled. Enable it in admin settings.' }, 400);
+    }
+
+    // ---------- Pick topic ----------
+    const topicIsDue = (topic: any) => {
+      if (!topic.schedule_date) return true;
+      const publishTime = topic.schedule_time || settings.default_publish_time || settings.schedule_time || '09:00';
+      const scheduledAt = Date.parse(`${topic.schedule_date}T${publishTime}:00+05:30`);
+      return Number.isFinite(scheduledAt) && scheduledAt <= Date.now();
+    };
+    let topicRow: any = null;
+    if (topic_id) {
+      const { data } = await sb.from('topic_queue').select('*').eq('id', topic_id).single();
+      topicRow = data;
+      if (topicRow && !force_run && !topicIsDue(topicRow)) {
+        return json({ result: 'skipped', status: `Topic is scheduled for ${topicRow.schedule_date} ${topicRow.schedule_time || settings.default_publish_time || '09:00'} IST` });
+      }
+    } else {
+      const { data: topics } = await sb.from('topic_queue')
+        .select('*')
+        .eq('status', 'queued')
+        .order('created_at', { ascending: true });
+      topicRow = (topics || []).find(topicIsDue) || null;
+    }
+
+    if (!topicRow) {
+      const message = 'No due queued topics available';
+      await sb.from('auto_blog_run_log').insert({
+        topic: message, result: 'skipped', status: 'skipped', errors: null, ai_calls: 0,
+      });
+      return json({ result: 'skipped', status: message, errors: null });
+    }
+
+    const { topic, focus_keyword, language } = topicRow;
+    const targetReader = topicRow.target_reader || settings.default_target_reader || 'Beginners and students';
+    const aboutBlog = settings.about_blog || '';
+
+    // ---------- Check duplicate title/slug against existing posts ----------
+    const { data: existingPosts } = await sb.from('blog_posts').select('title, slug');
+    const existingTitles = (existingPosts || []).map(p => p.title?.toLowerCase().trim()).filter(Boolean);
+    const existingSlugs = (existingPosts || []).map(p => p.slug).filter(Boolean);
+
+    // ---------- Research with sources ----------
+    let aiCalls = 0;
+    let research: { answer: string; sources: any[] };
+    try {
+      research = await geminiResearch(topic, focus_keyword, language);
+      aiCalls += 1;
+    } catch (e) {
+      // Mark topic as skipped on research failure
+      await sb.from('topic_queue').update({ status: 'skipped', reason: `Research failed: ${e.message}`, last_checked_at: new Date().toISOString() }).eq('id', topicRow.id);
+      await sb.from('auto_blog_run_log').insert({
+        topic, focus_keyword, result: 'failed', status: 'research_error',
+        errors: e.message, ai_calls: aiCalls,
+      });
+      return json({ result: 'failed', status: 'research_error', errors: e.message }, 500);
+    }
+
+    // ---------- Generate full draft ----------
+    let draft: any;
+    try {
+      const researchText = `RESEARCH FINDINGS:\n${research.answer}\n\nSOURCES:\n${JSON.stringify(research.sources, null, 2)}\n\n`;
+      const draftText = await geminiChat(
+        `You are Punit Kundu's Blog Agent. Write a complete SEO blog post in ${language} for Punit Kundu (fast bowler, Kaithal Haryana, founder of Kundu Naturals, AI developer).
+
+STRICT RULES:
+- Blog brief: ${aboutBlog}
+- Target reader: ${targetReader}
+- Use ONLY facts from the RESEARCH FINDINGS above. Never invent stats, quotes, names, dates, or experiences.
+- Every statistic, date, name, or medical/fitness claim must reference a source from the list.
+- If a claim is not in the research, mark it "[needs verification]" or skip it.
+- Health/injury/diet topics: add "Talk to a doctor or physiotherapist before starting any new routine." and NEVER give treatment or dosage advice.
+- H2 and H3 headings ONLY (no H1). At least 3 H2 sections.
+- Focus keyword "${focus_keyword}" naturally in title, slug, first lines, one H2, and meta description.
+- 1000-1500 words. Short paragraphs, useful and specific, no filler.
+- Include 3-5 FAQs, 3-8 tags, one category, excerpt, SEO title, meta description.
+- Internal links: suggest 2-3 links to existing published posts (use placeholder format if none known).
+- End with author box: Punit Kundu, fast bowler from Kaithal, Haryana.
+- For health/injury topics: add "[Add your real experience here]" placeholder and mark as draft-only.
+- Return JSON: { title, slug, excerpt, content, seo_title, meta_description, category, tags, faqs, facts, internal_links, headings, experience_notes, target_reader }`,
+        researchText + `\nFocus keyword: ${focus_keyword}\nTopic: ${topic}\nLanguage: ${language}\nTarget reader: ${targetReader}`,
+        3000, 0.5
+      );
+      aiCalls += 1;
+      try { draft = JSON.parse(draftText); } catch {
+        const m = draftText.match(/\{[\s\S]*\}/);
+        draft = m ? JSON.parse(m[0]) : { title: '', content: draftText };
+      }
+    }
+
+    // ---------- Enrich draft with metadata ----------
+    draft.focus_keyword = focus_keyword;
+    draft.language = language;
+    draft.topic = topic;
+    draft.category = topicRow.category || settings.default_category || draft.category;
+    draft.target_reader = targetReader;
+    draft.sources = research.sources;
+    draft.is_ai_generated = true;
+    draft.sources_verified = false;
+    draft.status = 'draft';
+    draft.published = false;
+
+    // Auto-generate SEO fields if missing
+    if (!draft.seo_title) {
+      try { draft.seo_title = (await geminiChat('', `Write SEO title (max 60 chars) for: ${draft.title}. Focus keyword: ${focus_keyword}. Return only the title.`, 100, 0.4)).trim(); aiCalls += 1; } catch {}
+    }
+    if (!draft.meta_description) {
+      try { draft.meta_description = (await geminiChat('', `Write meta description (140-160 chars) for: ${draft.title}. Focus keyword: ${focus_keyword}. Return only the description.`, 150, 0.4)).trim(); aiCalls += 1; } catch {}
+    }
+    if (!draft.excerpt) {
+      try { draft.excerpt = (await geminiChat('', `Write excerpt (max 200 chars) for: ${draft.title}.`, 100, 0.4)).trim(); aiCalls += 1; } catch {}
+    }
+
+    // ---------- Cover image ----------
+    let coverUrl = topicRow.image_url || '';
+    let coverAlt = topicRow.image_alt || '';
+    let coverSource = topicRow.image_source === 'upload' ? 'upload' : 'url';
+    let imageWarning = '';
+
+    // Try AI image generation (Gemini/Imagen) - if unavailable, fallback to stock
+    const imagePrompt = buildImagePrompt(topic);
+    let stockImage: { url: string; photographer: string; source_url: string } | null = null;
+
+    if (!coverUrl) {
+      // Try Pexels first
+      stockImage = await pexelsSearch(`${topic} ${focus_keyword}`);
+      // Try Unsplash as fallback
+      if (!stockImage) stockImage = await unsplashSearch(`${topic} ${focus_keyword}`);
+
+      if (stockImage) {
+        const validated = await validateImageUrl(stockImage.url);
+        if (validated.ok) {
+          // Download and upload to Supabase storage
+          try {
+            const imgResp = await fetch(stockImage.url);
+            if (!imgResp.ok) throw new Error('Image fetch failed');
+            const imgBytes = await imgResp.arrayBuffer();
+            const path = `auto-blog/${Date.now()}-${slugify(topic)}.webp`;
+            coverUrl = await uploadToStorage(sb, new Uint8Array(imgBytes), path, 'image/webp');
+            coverAlt = `Cover image for ${topic}`;
+            coverSource = 'upload';
+            if (!coverUrl) {
+              coverUrl = stockImage.url;
+              imageWarning = 'Could not upload to storage, using direct stock URL.';
+            }
+          } catch {
+            coverUrl = stockImage.url;
+            imageWarning = 'Storage upload failed, using direct stock URL.';
+          }
+        } else {
+          imageWarning = 'Image URL validation failed.';
+          coverUrl = stockImage.url;
+        }
+      } else {
+        imageWarning = 'No stock image available (PEXELS_API_KEY or UNSPLASH_ACCESS_KEY not set).';
+      }
+    }
+
+    draft.cover_url = coverUrl;
+    draft.cover_alt = coverAlt || `Blog cover: ${topic}`;
+    draft.cover_source = coverSource;
+
+    // ---------- Quality gates ----------
+    const quality = validateQuality(draft, settings, existingSlugs);
+
+    // Check for health/injury -> force Mode A
+    const healthTerms = ['injury', 'injured', 'pain', 'treatment', 'dosage', 'medicine', 'physio', 'rehab'];
+    const combinedText = (draft.title + ' ' + draft.content + ' ' + focus_keyword).toLowerCase();
+    const isHealth = healthTerms.some(t => combinedText.includes(t));
+    const hasPlaceholders = /\[Add your real experience here\]/i.test(draft.content || '') || /placeholder/i.test(draft.content || '');
+
+    let finalStatus = settings.mode; // 'draft' or 'auto_publish'
+    let publishNow = false;
+    const failReasons: string[] = [...quality.reasons];
+
+    if (isHealth || hasPlaceholders) {
+      finalStatus = 'draft';
+      publishNow = false;
+      if (isHealth) failReasons.push('Health/injury topic: forced to draft for approval (safety rule)');
+      if (hasPlaceholders) failReasons.push('Contains experience placeholder: draft only');
+    } else if (settings.mode === 'auto_publish') {
+      if (quality.passed && failReasons.length === 0) {
+        publishNow = true;
+        finalStatus = 'published';
+      } else {
+        finalStatus = 'draft';
+        publishNow = false;
+      }
+    } else {
+      // Mode A = draft for approval
+      finalStatus = 'draft';
+      publishNow = false;
+    }
+
+    // ---------- Save to blog_posts ----------
+    const now = new Date().toISOString();
+    const slug = draft.slug || slugify(draft.title || focus_keyword);
+    const obj = {
+      title: draft.title || topic,
+      slug,
+      focus_keyword: draft.focus_keyword,
+      seo_title: draft.seo_title || '',
+      meta_description: draft.meta_description || '',
+      excerpt: draft.excerpt || '',
+      content: draft.content || '',
+      category: draft.category || 'crk',
+      tags: Array.isArray(draft.tags) ? draft.tags.join(',') : (draft.tags || ''),
+      cover_url: draft.cover_url || '',
+      cover_alt: draft.cover_alt || '',
+      cover_source: draft.cover_source || 'url',
+      experience_notes: draft.experience_notes || '',
+      target_reader: draft.target_reader || '',
+      language: draft.language,
+      status: finalStatus,
+      published: publishNow,
+      published_at: publishNow ? now : null,
+      updated_at: now,
+      author_name: settings.default_author || 'Punit Kundu',
+      read_minutes: Math.max(1, Math.round(((draft.content || '').split(/\s+/).filter(Boolean).length) / 200)),
+      canonical_url: `/blog/${slug}`,
+      noindex: false,
+      sources: draft.sources || [],
+      facts: draft.facts || [],
+      facts_checked: false,
+      internal_links: draft.internal_links || [],
+      faqs: draft.faqs || [],
+      headings: Array.isArray(draft.headings) ? draft.headings.join('\n') : (draft.headings || ''),
+      manual_ticks: { readFull: false, expTrue: false, imagesOwn: false, factIndexes: [] },
+      seo_score: quality.score,
+      is_ai_generated: true,
+      sources_verified: false,
+      auto_run_id: null, // will be set after log insert
+    };
+
+    const { data: inserted, error: insertErr } = await sb.from('blog_posts').insert(obj).select().single();
+    if (insertErr) {
+      await sb.from('topic_queue').update({ status: 'skipped', reason: `DB insert failed: ${insertErr.message}`, last_checked_at: now }).eq('id', topicRow.id);
+      await sb.from('auto_blog_run_log').insert({
+        topic, focus_keyword, result: 'failed', status: 'db_error',
+        errors: insertErr.message, ai_calls: aiCalls,
+      });
+      return json({ result: 'failed', status: 'db_error', errors: insertErr.message }, 500);
+    }
+
+    // Mark topic as used
+    await sb.from('topic_queue').update({ status: 'used', used_at: now, used_for_post_id: inserted.id, last_checked_at: now }).eq('id', topicRow.id);
+
+    // Insert run log
+    const runResult = publishNow ? 'success' : (quality.passed ? 'success' : 'draft_saved');
+    const { data: logData } = await sb.from('auto_blog_run_log').insert({
+      topic, focus_keyword, result: runResult, status: finalStatus,
+      errors: failReasons.length > 0 ? failReasons.join('; ') : null,
+      post_id: inserted.id, post_slug: slug, ai_calls: aiCalls,
+    }).select().single();
+
+    // Update post with run log id
+    await sb.from('blog_posts').update({ auto_run_id: logData?.id }).eq('id', inserted.id);
+
+    // ---------- Notify ----------
+    // (Email via Resend would be handled by existing send-reply or a separate function)
+
+    return json({
+      result: runResult,
+      status: finalStatus,
+      post_id: inserted.id,
+      post_slug: slug,
+      title: inserted.title,
+      seo_score: quality.score,
+      quality_passed: quality.passed,
+      fail_reasons: failReasons,
+      sources: draft.sources,
+      cover_url: draft.cover_url,
+      image_warning: imageWarning,
+      ai_calls,
+      message: publishNow ? 'Auto-published!' : 'Saved as draft for review.',
+    }, 200);
+
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Auto blog agent failed';
+    return json({ error: message }, 500);
+  }
+});
+
+function slugify(t: string): string {
+  return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+}
