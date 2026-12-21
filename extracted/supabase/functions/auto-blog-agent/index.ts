@@ -347,7 +347,6 @@ serve(async (req) => {
 
     // ---------- Generate full draft ----------
     let draft: any;
-    try {
       const researchText = `RESEARCH FINDINGS:\n${research.answer}\n\nSOURCES:\n${JSON.stringify(research.sources, null, 2)}\n\n`;
       const draftText = await geminiChat(
         `You are Punit Kundu's Blog Agent. Write a complete SEO blog post in ${language} for Punit Kundu (fast bowler, Kaithal Haryana, founder of Kundu Naturals, AI developer).
@@ -375,7 +374,6 @@ STRICT RULES:
         const m = draftText.match(/\{[\s\S]*\}/);
         draft = m ? JSON.parse(m[0]) : { title: '', content: draftText };
       }
-    }
 
     // ---------- Enrich draft with metadata ----------
     draft.focus_keyword = focus_keyword;
