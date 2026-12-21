@@ -539,7 +539,7 @@ async function viewMsg(r){
   if(r.is_read === false){ const { error } = await sb.from('messages').update({ is_read:true }).eq('id', r.id); if(!error){ r.is_read = true; renderList(); } }
 }
 function closeDrawer(){ $('ov').classList.remove('open'); $('dr').classList.remove('open'); }
-$('add').onclick = () => { if(cur === 'blog_posts'){ window.openBlogEditor('new'); } else { openForm(null); } };
+const addBtn = $('add'); if(addBtn) addBtn.onclick = () => { if(cur === 'blog_posts'){ window.openBlogEditor('new'); } else { openForm(null); } };
 $('cancel').onclick = $('dx').onclick = $('ov').onclick = closeDrawer;
 addEventListener('keydown', e => { if(e.key === 'Escape') closeDrawer(); });
 
@@ -1051,7 +1051,22 @@ async function go(k){
 }
 
 /* ===== Boot ===== */
-boot();
+function showBootError(msg){
+  const login = $('login'); const app = $('app');
+  if(login){ login.hidden = false; const lerr = $('lerr'); if(lerr) lerr.textContent = msg; }
+  if(app) app.hidden = true;
+  const body = document.body;
+  const errDiv = document.createElement('div');
+  errDiv.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--card);border:1px solid var(--card-b);border-left:4px solid var(--bad);padding:24px 32px;border-radius:12px;color:var(--text);z-index:100;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.4)';
+  errDiv.innerHTML = `<div style="font-size:16px;font-weight:700;margin-bottom:10px">Admin panel failed to load</div><div style="font-size:13px;color:var(--muted);margin-bottom:16px;word-break:break-word">${esc(msg)}</div><button class="btn pri" id="boot-reload" style="margin-top:8px">Reload</button>`;
+  body.appendChild(errDiv);
+  $('boot-reload').onclick = () => location.reload();
+}
+try{
+  boot();
+} catch(e){
+  showBootError('Boot error: ' + (e && e.message ? e.message : String(e)));
+}
 // Safety: if Supabase auth hangs, force login screen to show after 5 seconds
 setTimeout(() => { const login = $('login'); const app = $('app'); if(login && app && login.hidden && app.hidden){ login.hidden = false; app.hidden = true; } }, 5000);
 </script>
