@@ -122,6 +122,17 @@ Single LLM provider: Google Gemini (free tier flash), behind one `chat()` helper
 - Google Fonts load from the internet (needs network once).
 - Do NOT commit secrets/API keys to git.
 
+## Admin panel redesign (2026-12-22)
+
+`extracted/admin.html`, `extracted/admin/blog/common.css` and `extracted/admin/blog/editor.js` were redesigned:
+
+- Overflow fixed for real: shell grid is `240px minmax(0,1fr)` (`72px minmax(0,1fr)` when the sidebar is collapsed); `.page`, `.card`, `.two`, `.fgrid`, `.stack`, `.filters`, `.grid` and children get `min-width:0; max-width:100%`; the main content wrapper has `overflow-x:hidden`; every wide table sits in `overflow-x:auto` wrappers so the page never scrolls sideways.
+- Project screenshots in list tables are `88x56` thumbnails (`object-fit:cover`, `border-radius:8px`); Auto Blog topic images and editor cover previews use `96x60` thumbnails. Table rows are compact (~72px) with 2-line title clamp, 2-line description ellipsis, status pills and icon-button actions.
+- All `zoom`, `transform:scale`, gradients and radial glows removed; base font 14px/1.5; viewport meta stays `width=device-width, initial-scale=1`.
+- Dark-green + gold look replaced with a neutral slate + emerald palette defined once as CSS variables on `:root` and used everywhere (no hard-coded old greens/golds left). Sidebar has real 18px SVG line icons, neutral count badges, and an active state with an emerald left bar. Buttons/inputs/pills/tables/header/login follow the spec (accent #10b981, danger #ef4444, etc., red only for real errors).
+- No logic, data, Supabase calls or functions were changed; only presentation (CSS + presentational color strings in dashboard templates).
+- Verified with `node --check` on both JS files. Headless browser not available in this environment (no Chromium/Firefox binary, snapd not running), so live scrollWidth screenshots could not be captured.
+
 ## Reply setup
 
 - Deploy `extracted/supabase/functions/send-reply/index.ts` as the Supabase Edge Function `send-reply`.
