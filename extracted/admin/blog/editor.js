@@ -390,7 +390,7 @@
           <div class="field">
             <label>Slug <span class="counter" id="slug-count"><b>${slugDisplay.split('-').filter(Boolean).length}</b>/6 words</span></label>
             <div class="catrow">
-              <span style="color:var(--muted);font-size:13px">/blog/</span>
+              <span style="color:var(--text-muted);font-size:13px">/blog/</span>
               <input class="in" id="f_slug" value="${esc(slugDisplay)}" placeholder="make-portfolio-website">
               <span id="slug-status" class="stbadge ${sValid ? 'pub' : 'draft'}">${sValid ? 'available' : 'fix slug'}</span>
             </div>
@@ -418,7 +418,7 @@
 
         <!-- 5. Content editor -->
         <div class="card" style="min-height:420px">
-          <h3>Article <span style="font-weight:500;font-size:12px;color:var(--muted)">Markdown</span></h3>
+          <h3>Article <span style="font-weight:500;font-size:12px;color:var(--text-muted)">Markdown</span></h3>
           <div class="tabs">
             <button class="tabbtn ${state.previewOn ? '' : 'on'}" data-tab="write">Write</button>
             <button class="tabbtn ${state.previewOn ? 'on' : ''}" data-tab="preview">Preview</button>
@@ -445,7 +445,7 @@
 
         <!-- 6. FAQ -->
         <div class="card">
-          <h3>FAQ <span style="font-weight:500;font-size:12px;color:var(--muted)">(appear at the bottom of the published post)</span></h3>
+          <h3>FAQ <span style="font-weight:500;font-size:12px;color:var(--text-muted)">(appear at the bottom of the published post)</span></h3>
           <div class="faq" id="faq-list">${renderFaqItems()}</div>
           ${F().faq.length === 0 ? '<div class="faqempty"><b>No FAQ items yet.</b><div class="row" style="margin-top:8px"><input class="in" id="fq_q" placeholder="Question" style="width:44%"><input class="in" id="fq_a" placeholder="Answer" style="width:44%"><button class="btn sec" id="btn-add-faq-empty">Add FAQ</button><button class="btn pri" id="btn-gen-faq-empty">Generate FAQ with AI</button></div></div>' : ''}
           <div class="row-actions" style="margin-top:8px">
@@ -460,7 +460,7 @@
 
         <!-- 7. Facts to Check -->
         <div class="card">
-          <h3>Facts to Check <span style="font-weight:500;font-size:12px;color:var(--muted)">(stats, dates, numbers)</span></h3>
+          <h3>Facts to Check <span style="font-weight:500;font-size:12px;color:var(--text-muted)">(stats, dates, numbers)</span></h3>
           <div class="facts" id="facts-list">${renderFactsItems()}</div>
           ${F().facts.length === 0 ? '<div class="factsempty"><b>No facts yet.</b><div class="row" style="margin-top:8px"><input class="in" id="ff_new" placeholder="Add a factual claim..."><button class="btn pri" id="btn-add-fact-empty">Add fact</button><button class="btn" id="btn-gen-facts-empty">Generate facts list with AI</button></div></div>' : ''}
           <div class="row-actions" style="margin-top:8px">
@@ -516,7 +516,7 @@
 
         <!-- 10. Category -->
         <div class="card">
-          <h3>Category <span style="font-weight:500;font-size:12px;color:var(--muted)">(exactly one)</span></h3>
+          <h3>Category <span style="font-weight:500;font-size:12px;color:var(--text-muted)">(exactly one)</span></h3>
           <div class="field" style="margin-bottom:0">
             <label>Category</label>
             <div class="catrow">
@@ -611,7 +611,7 @@
           <div class="noidg">
             <input type="checkbox" id="toggle_noindex" ${F().noindex ? 'checked' : ''}>
             <label style="cursor:pointer">Hide from Google (noindex)</label>
-            <span style="margin-left:auto;font-size:12px;color:var(--muted)">post stays on the site</span>
+            <span style="margin-left:auto;font-size:12px;color:var(--text-muted)">post stays on the site</span>
           </div>
           <div class="desc">Post stays on the site but search engines will not show it. For test posts.</div>
           <div class="publish-left ${pub.enabled?'':'show'}" id="publish-msg">
@@ -1416,7 +1416,7 @@
   function updateAll(){
     const s = seoScore();
     const pub = requirePublish();
-    const sbBig = el('#score-big'); if(sbBig){ sbBig.textContent = s.score + ' / ' + s.max; sbBig.style.color = s.score >= 12 ? '#34d399' : s.score >= 7 ? '#f59e0b' : '#f87171'; }
+    const sbBig = el('#score-big'); if(sbBig){ sbBig.textContent = s.score + ' / ' + s.max; sbBig.className = 'big score-' + (s.score >= 12 ? 'good' : s.score >= 7 ? 'warn' : 'bad'); }
     const seoChecks = el('#seo-checks'); if(seoChecks){ seoChecks.innerHTML = s.checks.map(c => `<div class="item"><div class="dot ${c.pass ? 'ok' : 'bad'}"></div><div class="txt"><b>${esc(c.title)}</b><div class="hint">${esc(c.hint)}</div></div></div>`).join(''); }
     const btn = el('#btn-publish');
     const btnBar = el('#btn-publish-bar');
