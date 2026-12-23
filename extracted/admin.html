@@ -772,7 +772,7 @@ async function renderAutoBlog(){
 <div class="tscroll" id="ab-topics-wrap"></div>
 </section>
 <section class="card">
-<div class="ch"><div><h2>Run log</h2><p>Latest automation runs.</p></div><button class="btn pri" id="ab-run-now">Run agent now</button></div>
+<div class="ch"><div><h2>Run log</h2><p>Latest automation runs.</p></div><div class="row" style="gap:8px"><button class="btn pri" id="ab-run-now">Run agent now</button><button class="btn" id="ab-test-ai">Test AI connection</button></div></div>
 <div class="lscroll" id="ab-log-wrap"></div>
 </section>
 <section class="card">
@@ -1096,6 +1096,31 @@ async function bindAutoBlogEvents(){
     }catch(err){ toast('Suggest failed: ' + (err.message||err), true); }finally{ abSetBtnLoading(btn,false,'Suggest 10 topics with AI'); }
   };
   $('ab-run-now').onclick = async () => { await runAutoBlogAgent(null, $('ab-run-now')); };
+  $('ab-test-ai').onclick = async () => {
+    const btn = $('ab-test-ai'); abSetBtnLoading(btn,true,'Testing...');
+    try{
+      const {data, error} = await sb.functions.invoke('auto-blog-agent', { body: { action: 'ping' } });
+      let detail = null;
+      if(error){ try{ detail = await error.context.json(); }catch(e){ detail = {ok:false, error: error.message||String(e)}; } }
+      else if(data && data.ok === false) detail = data;
+      if(detail){
+        const g = detail.gemini || {}; const sec = detail.secrets || {};
+        const parts = [
+          `AI:${g.status || '—'}`,
+          `model:${g.model || '—'}`,
+          `settings_row:${detail.settings_row}`,
+          `geminiKey:${sec.GEMINI_API_KEY?'yes':'no'}`,
+          `autoBlogSecret:${sec.AUTO_BLOG_SECRET?'yes':'no'}`,
+          `url:${sec.SUPABASE_URL?'yes':'no'}`,
+          `serviceKey:${sec.SUPABASE_SERVICE_ROLE_KEY?'yes':'no'}`,
+        ];
+        const msg = parts.join(' · ') + (g.message ? ` | ${g.message}` : '') + (detail.error ? ` | ${detail.error}` : '');
+        toast(msg, g.status !== 'ok');
+      } else {
+        toast('AI connection OK: ' + ((data && data.gemini && data.gemini.message) || 'responded'));
+      }
+    }catch(err){ toast('AI connection test failed: ' + (err.message||err), true); }finally{ abSetBtnLoading(btn,false,'Test AI connection'); }
+  };
   $('ab-post-search').oninput = () => renderPostsGrid();
   $('ab-post-status').onchange = () => renderPostsGrid();
   $('ab-post-missing').onchange = () => renderPostsGrid();
@@ -1126,10 +1151,13 @@ async function runAutoBlogAgent(topicId, btn){
     renderPostsGrid();
   }catch(err){
     let message = err.message||String(err);
+    let stage = null, upstream = null;
     if(err.context?.json){
-      try{ const detail=await err.context.json(); if(detail.error) message=detail.error; }
+      try{ const detail=await err.context.json(); if(detail.error) message=detail.error; stage=detail.stage; upstream=detail.upstream_status; }
       catch(detailError){ message += ` (${detailError.message||detailError})`; }
     }
+    const tail = [(stage?`[stage:${stage}]`:''),(upstream?`[http:${upstream}]`:'')].filter(Boolean).join(' ');
+    if(tail) message += ' ' + tail;
     let logError = null;
     try{
       const recent = await sb.from('auto_blog_run_log').select('id').gte('run_at',startedAt).limit(1);

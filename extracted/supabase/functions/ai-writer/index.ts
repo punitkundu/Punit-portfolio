@@ -1,19 +1,33 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
+/* ---------- Secrets ---------- */
+/* GEMINI_API_KEY is the primary key; GOOGLE_API_KEY is accepted as a fallback. */
+/* SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically by Supabase. */
+const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') || Deno.env.get('GOOGLE_API_KEY');
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const AUTO_BLOG_SECRET = Deno.env.get('AUTO_BLOG_SECRET'); // reported by ping only, never returned
 
-// In-memory rate limiter: { userId: { count, resetAt } }
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-const RATE_LIMIT_MAX = 30;      // requests per window
-const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+/* Current Gemini Flash model, with a fallback list tried on 404. */
+/* The free-tier generateContent (v1beta) now requires the newer Flash model names;
+   the API rejects gemini-1.5/2.0/2.5-flash with 404 and points to these replacements. */
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+
+class UpstreamError extends Error {
+  status: number;
+  snippet: string;
+  constructor(message: string, status: number, snippet: string) {
+    super(message);
+    this.status = status;
+    this.snippet = snippet;
+  }
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
 };
 
 function json(body: Record<string, unknown>, status = 200) {
@@ -23,6 +37,60 @@ function json(body: Record<string, unknown>, status = 200) {
   });
 }
 
+/* Structured error the frontend/toast displays:
+   {ok:false, stage, error, upstream_status, upstream_body_snippet (<=300 chars, no key)} */
+function jsonErr(stage: string, message: string, status = 500, upstream_status?: number, upstream_body?: string) {
+  const snippet = upstream_body == null ? undefined : String(upstream_body).slice(0, 300);
+  return json({ ok: false, stage, error: message, upstream_status, upstream_body_snippet: snippet }, status);
+}
+
+/* ---------- Gemini chat via official REST endpoint (key in x-goog-api-key header) ---------- */
+interface GemResult { text: string; model: string; attempts: string[]; }
+
+async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: number; temperature?: number } = {}): Promise<GemResult> {
+  if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY/GOOGLE_API_KEY is not configured on the server');
+  const attempts: string[] = [];
+  let lastModel = GEMINI_MODELS[0];
+  for (const model of GEMINI_MODELS) {
+    lastModel = model;
+    let res: Response;
+    try {
+      const reqBody: any = {
+        contents,
+        generationConfig: { maxOutputTokens: opts.maxTokens ?? 1200, temperature: opts.temperature ?? 0.5 },
+      };
+      if (opts.tools) reqBody.tools = opts.tools;
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+        body: JSON.stringify(reqBody),
+      });
+    } catch (e) {
+      attempts.push(`${model} network: ${e instanceof Error ? e.message : String(e)}`);
+      continue;
+    }
+    let data: any = {};
+    try { data = await res.json(); } catch {}
+    if (res.ok) {
+      return { text: data.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts };
+    }
+    const msg = data.error?.message || `Gemini request failed (${res.status})`;
+    const snippet = JSON.stringify(data).slice(0, 300);
+    attempts.push(`${model} HTTP ${res.status}: ${msg} | body=${snippet}`);
+    if (res.status === 404) continue; // model not available: try the next one
+    throw new UpstreamError(`${msg} | upstream_status=${res.status} | upstream_body=${snippet}`, res.status, snippet);
+  }
+  throw new Error(`Gemini unavailable (tried ${GEMINI_MODELS.join(', ')}). ${attempts.join(' ; ')}`);
+}
+
+async function chat(system: string, user: string, maxTokens: number, temperature: number): Promise<string> {
+  return (await geminiGenerate([{ parts: [{ text: system + '\n\n---\n\n' + user }] }], { maxTokens, temperature })).text;
+}
+
+/* ---------- Rate limiter (per user, in-memory) ---------- */
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_MAX = 30;
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 function checkRateLimit(userId: string): { ok: boolean; retryAfter?: number } {
   const now = Date.now();
   const entry = rateLimitMap.get(userId);
@@ -30,46 +98,12 @@ function checkRateLimit(userId: string): { ok: boolean; retryAfter?: number } {
     rateLimitMap.set(userId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return { ok: true };
   }
-  if (entry.count >= RATE_LIMIT_MAX) {
-    return { ok: false, retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
-  }
+  if (entry.count >= RATE_LIMIT_MAX) return { ok: false, retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
   entry.count++;
   return { ok: true };
 }
 
-/* ------------------------------------------------------------------ */
-/* Single LLM helper. Provider: Google Gemini (free tier flash).      */
-/* To swap providers, replace the call inside chat() and keep the     */
-/* mode/action dispatch unchanged.                                    */
-/* ------------------------------------------------------------------ */
-async function chat(system: string, user: string, maxTokens: number, temperature: number): Promise<string> {
-  if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not configured on the server');
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: system + '\n\n---\n\n' + user }] }],
-        generationConfig: {
-          maxOutputTokens: maxTokens,
-          temperature,
-        },
-      }),
-    }
-  );
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error?.message || 'Gemini request failed');
-  }
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-}
-
-/* System prompt shared by every mode. It forces the AI to write in the   */
-/* author's real voice using only the supplied experience notes, never    */
-/* invent stats, quotes, names or experiences, use the chosen language,   */
-/* H2/H3 headings only (no H1), place the keyword naturally early and in  */
-/* an H2, and flag any claim that needs fact-checking.                    */
+/* ---------- System prompt ---------- */
 const SYSTEM_PROMPT = `You are Punit Kundu's Blog Agent. Punit Kundu is a fast bowler from Kaithal, Haryana, founder of Kundu Naturals, video editor and AI developer.
 
 Voice rules (strict):
@@ -83,9 +117,7 @@ Voice rules (strict):
 
 Return exactly the JSON shape requested for each action. No markdown fences, no extra prose.`;
 
-/* ------------------------------------------------------------------ */
-/* Action prompts                                                     */
-/* ------------------------------------------------------------------ */
+/* ---------- Action prompts ---------- */
 function promptFor(action: string, b: any): string {
   const { title, content, focus_keyword, language, experience_notes, target_reader, slug, excerpt, cover_alt, category, tags } = b;
   const notes = experience_notes ? `\nExperience notes (use only these):\n${experience_notes}` : '';
@@ -202,16 +234,49 @@ Continue with H2/H3 headings, include the focus keyword naturally, flag facts to
   }
 }
 
+/* ---------- ping: works without a user session ---------- */
+async function handlePing(): Promise<Response> {
+  const secrets = {
+    GEMINI_API_KEY: !!GEMINI_API_KEY,
+    AUTO_BLOG_SECRET: !!AUTO_BLOG_SECRET,
+    SUPABASE_URL: !!SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: !!SUPABASE_SERVICE_KEY,
+  };
+  // ai-writer has no settings table; there is nothing to self-heal.
+  const settings_row = true;
+  let gemini: any = { status: 'not_tested', model: GEMINI_MODELS[0], message: '' };
+  try {
+    const { text, model } = await geminiGenerate([{ parts: [{ text: 'say ok' }] }], { maxTokens: 20, temperature: 0 });
+    gemini = { status: 'ok', model, message: 'Gemini responded: ' + String(text).slice(0, 80) };
+  } catch (e) {
+    gemini = { status: 'error', model: GEMINI_MODELS[0], message: e instanceof Error ? e.message : String(e) };
+  }
+  const ok = secrets.GEMINI_API_KEY && gemini.status === 'ok';
+  return json({ ok, secrets, settings_row, gemini }, ok ? 200 : 500);
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
   if (req.method !== "POST") {
-    return json({ error: "Method not allowed" }, 405);
+    return jsonErr('method', 'Method not allowed', 405);
   }
 
   try {
-    // --- Auth check: only logged-in admins may call ---
+    const b = await req.json().catch(() => null);
+    if (!b || typeof b !== 'object') {
+      return jsonErr('parse', 'Invalid JSON body', 400);
+    }
+    const { action, mode } = b;
+    const act = action ?? mode;
+
+    // --- ping: no authentication required (usable via curl and by the Test AI connection button) ---
+    if (act === 'ping') {
+      return handlePing();
+    }
+
+    // --- Auth check: only logged-in admins may call the generation actions ---
     const authHeader = req.headers.get('Authorization');
     let userId: string | null = null;
     if (authHeader && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
@@ -224,37 +289,30 @@ serve(async (req) => {
       } catch {}
     }
     if (!userId) {
-      return json({ error: 'Authentication required. Sign in as admin.' }, 401);
+      return jsonErr('auth', 'Authentication required. Sign in as admin.', 401);
     }
 
     // --- Rate limiting ---
     const rl = checkRateLimit(userId);
     if (!rl.ok) {
-      return json({ error: `Rate limit exceeded. Try again in ${rl.retryAfter || 60} seconds.` }, 429);
+      return jsonErr('rate_limit', `Rate limit exceeded. Try again in ${rl.retryAfter || 60} seconds.`, 429);
     }
 
-    const b = await req.json();
-    const { action, mode } = b;
-    let act = action ?? mode;
-    if (!act) return json({ error: "action (or mode) is required" }, 400);
+    if (!act) return jsonErr('validation', 'action (or mode) is required', 400);
 
-    // Accepted modes. `seo_title` is kept as a working alias for `meta_title`.
     const ACCEPTED_MODES = [
-      'full_draft','title','slug','excerpt','meta_title','meta_description',
-      'alt_text','category','tags','faq','facts','improve','continue','internal_links'
+      'full_draft', 'title', 'slug', 'excerpt', 'meta_title', 'meta_description',
+      'alt_text', 'category', 'tags', 'faq', 'facts', 'improve', 'continue', 'internal_links'
     ];
     const normalized = act === 'seo_title' ? 'meta_title' : act;
     if (!ACCEPTED_MODES.includes(normalized)) {
-      return json({
-        error: `Unknown mode "${act}". Accepted modes: ${ACCEPTED_MODES.join(', ')}`,
-        acceptedModes: ACCEPTED_MODES,
-        received: act,
-      }, 400);
+      return jsonErr('validation', `Unknown mode "${act}". Accepted modes: ${ACCEPTED_MODES.join(', ')}`, 400,
+        undefined, JSON.stringify({ received: act, acceptedModes: ACCEPTED_MODES }).slice(0, 300));
     }
-    act = normalized; // canonical name for prompts + response keys
+    act = normalized;
 
     const prompt = promptFor(act, b);
-    if (!prompt) return json({ error: "Invalid action" }, 400);
+    if (!prompt) return jsonErr('validation', 'Invalid action', 400);
 
     let maxTokens = 1200, temperature = 0.5;
     if (act === 'full_draft') { maxTokens = 2500; temperature = 0.6; }
@@ -265,8 +323,7 @@ serve(async (req) => {
 
     const text = await chat(SYSTEM_PROMPT, prompt, maxTokens, temperature);
 
-    // Parse JSON for structured actions, raw text otherwise.
-    const structured = ['title','slug','tags','faq','facts','internal_links'];
+    const structured = ['title', 'slug', 'tags', 'faq', 'facts', 'internal_links'];
     if (structured.includes(act)) {
       let parsed: any[] = [];
       try { parsed = JSON.parse(text); } catch {
@@ -274,7 +331,7 @@ serve(async (req) => {
         parsed = m ? JSON.parse(m[0]) : [];
       }
       if (!Array.isArray(parsed)) parsed = [];
-      return json({ [act]: parsed });
+      return json({ ok: true, [act]: parsed, model: GEMINI_MODELS[0] });
     }
 
     if (act === 'full_draft') {
@@ -283,13 +340,15 @@ serve(async (req) => {
         const titleLine = text.match(/^#+\s+(.+)$/m);
         parsed = { title: titleLine ? titleLine[1].trim() : '', content: text, facts: [], headings: [] };
       }
-      return json(parsed);
+      return json({ ok: true, ...parsed, model: GEMINI_MODELS[0] });
     }
 
-    return json({ [act]: text.trim() });
+    return json({ ok: true, [act]: text.trim(), model: GEMINI_MODELS[0] });
 
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'AI request failed';
-    return json({ error: message }, 500);
+    if (err instanceof UpstreamError) {
+      return jsonErr('handler', err.message, 500, err.status, err.snippet);
+    }
+    return jsonErr('handler', err instanceof Error ? err.message : 'AI request failed', 500);
   }
 });

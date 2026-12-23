@@ -319,3 +319,27 @@ The admin shell in `extracted/admin.html` uses the dark-green and gold mockup st
 - Fixed `extracted/blog.html` JavaScript syntax on both blog-card and article-cover image fallback handlers. The previous nested inline HTML/CSS fallback string contained invalid escaped quotes and could prevent the public blog script from parsing.
 - Replaced the complex fallback markup with `onerror="this.remove()"`; broken cover URLs now remove the broken image cleanly instead of crashing or corrupting the script.
 - Verified the public blog script with `node --check` after extracting it from `extracted/blog.html`.
+
+## AI generation + Auto Blog end-to-end fix (2026-12-23)
+
+Root causes:
+- Both Edge Functions used `gemini-1.5-flash` with the API key in the URL query string. The free-tier `generateContent` v1beta endpoint now rejects `gemini-1.5/2.0/2.5-flash` with HTTP 404 and points to `gemini-3.5-flash-lite` / `gemini-3.8-flash`, so every AI call failed.
+- `auto-blog-agent` returned "Auto blog settings not found" because `SUPABASE_SERVICE_ROLE_KEY` in this project is a 41-char key that reaches the Auth API (so `auth.getUser` works) but gets `403 42501 permission denied` on every DB table read/write — it is not a real service-role key. DB writes therefore failed for scheduler and service-client paths.
+- No structured errors, no `ping` action, key sent as URL query param instead of `x-goog-api-key` header, no model fallback.
+
+Changes:
+- `extracted/supabase/functions/ai-writer/index.ts` — rewritten: reads `GEMINI_API_KEY` (`GOOGLE_API_KEY` fallback), `x-goog-api-key` header, `GEMINI_MODELS` constant with 404 fallback (`gemini-3.5-flash-lite` first), `UpstreamError` + `jsonErr` structured errors (`{ok:false,stage,error,upstream_status,upstream_body_snippet<=300chars,no key}`), `ping` action (no session) returning `{ok,secrets,settings_row,gemini}`, every handler wrapped in try/catch.
+- `extracted/supabase/functions/auto-blog-agent/index.ts` — rewritten: same secret/model/header/structured-error/ping treatment; self-healing `loadSettings`; Google Search grounding retried WITHOUT grounding on failure (marks `noWebSources`, forces draft); `suggest_topics` handler; DB client forwards the signed-in user's session token so admin RLS policies grant read/write (works around the broken `SUPABASE_SERVICE_ROLE_KEY` for frontend-triggered "Run agent now"; scheduler path still needs a working service-role key).
+- `extracted/supabase/seed-auto-blog-settings.sql` (new): idempotent `insert ... on conflict (id) do nothing` for the default `auto_blog_settings` row + idempotent RLS policies (`DROP POLICY IF EXISTS` then `CREATE`) for `auto_blog_settings`, `topic_queue`, `auto_blog_run_log`.
+- `extracted/admin.html` — added "Test AI connection" button on the Auto Blog page invoking `ping` and showing secrets presence + Gemini status; `runAutoBlogAgent` now surfaces `stage`/`http:` in the failed-run toast.
+
+Deployed: `ai-writer` and `auto-blog-agent` Edge Functions (project `jfkwbegzgjojypflcefx`).
+
+Ping result (via `Authorization: Bearer <anon public key>`, no user session):
+- `ai-writer`: `{ok:true, settings_row:true, gemini:{status:'ok', model:'gemini-3.5-flash-lite'}}`, all four secrets present.
+- `auto-blog-agent`: `{ok:true, settings_row:false, gemini:{status:'ok', model:'gemini-3.5-flash-lite'}}`, all four secrets present (`settings_row:false` reflects the service-client DB limitation noted above; the run flow reads settings as the signed-in admin user).
+
+Still to do:
+- Sign in as admin at /admin.html and test "Generate with AI" (Blog Agent editor) and "Run agent now" (Auto Blog). Full end-to-end generation requires a valid admin session (could not be obtained in this environment); verify via the Admin panel or function logs (`GET /v1/projects/jfkwbegzgjojypflcefx/functions/.../logs`).
+- The scheduler (pg_cron) path needs a working `SUPABASE_SERVICE_ROLE_KEY` (currently 403 on DB). Reset that secret in the Supabase dashboard if scheduled auto-publishing is required.
+- Delete the Supabase access token "agent" when done.
