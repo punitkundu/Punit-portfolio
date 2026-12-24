@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 /* ---------- Secrets ---------- */
 /* GEMINI_API_KEY is the primary key; GOOGLE_API_KEY is accepted as a fallback. */
-/* SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically by Supabase. */
+/* SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically by Supabase at runtime. */
 /* PEXELS_API_KEY / UNSPLASH_ACCESS_KEY are optional stock-image sources (graceful fallback if absent). */
 /* AUTO_BLOG_SECRET is the scheduler header secret (reported by ping only, never returned). */
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') || Deno.env.get('GOOGLE_API_KEY');
@@ -15,8 +15,6 @@ const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const AUTO_BLOG_SECRET = Deno.env.get('AUTO_BLOG_SECRET');
 
 /* Current Gemini Flash model, with a fallback list tried on 404. */
-/* The free-tier generateContent (v1beta) now requires the newer Flash model names;
-   the API rejects gemini-1.5/2.0/2.5-flash with 404 and points to these replacements. */
 const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
 class UpstreamError extends Error {
@@ -42,11 +40,18 @@ function json(body: Record<string, unknown>, status = 200) {
   });
 }
 
-/* Structured error the frontend/toast and run log display:
-   {ok:false, stage, error, upstream_status, upstream_body_snippet (<=300 chars, no key)} */
-function jsonErr(stage: string, message: string, status = 500, upstream_status?: number, upstream_body?: string) {
+/* Structured error: {ok:false, stage, error, db_code, db_message, db_details, db_hint,
+   upstream_status, upstream_body_snippet (<=300 chars, no key)} */
+function jsonErr(stage: string, message: string, status = 500, upstream_status?: number, upstream_body?: string, dbErr?: any) {
   const snippet = upstream_body == null ? undefined : String(upstream_body).slice(0, 300);
-  return json({ ok: false, stage, error: message, upstream_status, upstream_body_snippet: snippet }, status);
+  const body: any = { ok: false, stage, error: message, upstream_status, upstream_body_snippet: snippet };
+  if (dbErr) {
+    body.db_code = dbErr.code;
+    body.db_message = dbErr.message;
+    body.db_details = dbErr.details;
+    body.db_hint = dbErr.hint;
+  }
+  return json(body, status);
 }
 
 /* ---------- Gemini via official REST endpoint (key in x-goog-api-key header) ---------- */
@@ -55,9 +60,7 @@ interface GemResult { text: string; model: string; attempts: string[]; }
 async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: number; temperature?: number } = {}): Promise<GemResult> {
   if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY/GOOGLE_API_KEY is not configured on the server');
   const attempts: string[] = [];
-  let lastModel = GEMINI_MODELS[0];
   for (const model of GEMINI_MODELS) {
-    lastModel = model;
     let res: Response;
     try {
       const reqBody: any = {
@@ -230,16 +233,19 @@ const DEFAULT_SETTINGS = {
   default_publish_time: '09:00',
 };
 
-/* ---------- Self-healing settings loader ---------- */
-async function loadSettings(sb: any): Promise<any> {
+/* ---------- Self-healing settings loader (returns full DB error on failure) ---------- */
+async function loadSettings(sb: any): Promise<{ settings: any | null; error: any | null }> {
   let { data: settings, error } = await sb.from('auto_blog_settings').select('*').eq('id', 1).maybeSingle();
-  if (!error && settings) return settings;
-  // Row missing: create the default row with the service-role client (self-heal), then read it back.
+  if (!error && settings) return { settings, error: null };
+  const selectError = error;
+  // Row missing or read failed: create the default row with the service-role client (self-heal), then read it back.
   try {
     const { data: inserted, error: insErr } = await sb.from('auto_blog_settings').insert({ id: 1, ...DEFAULT_SETTINGS }).select().single();
-    if (!insErr && inserted) return inserted;
-  } catch {}
-  return null;
+    if (!insErr && inserted) return { settings: inserted, error: null };
+    return { settings: null, error: insErr || selectError };
+  } catch (e) {
+    return { settings: null, error: e || selectError };
+  }
 }
 
 /* ---------- Quality gate validation ---------- */
@@ -298,7 +304,7 @@ function validateQuality(post: any, settings: any, existingSlugs: string[]): { p
 }
 
 /* ---------- ping: works without a user session ---------- */
-async function handlePing(): Promise<Response> {
+async function handlePing(req: Request): Promise<Response> {
   const secrets = {
     GEMINI_API_KEY: !!GEMINI_API_KEY,
     AUTO_BLOG_SECRET: !!AUTO_BLOG_SECRET,
@@ -308,8 +314,14 @@ async function handlePing(): Promise<Response> {
   let settings_row = false;
   let settings_dbg: any = null;
   try {
-    const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-    const settings = await loadSettings(sbAdmin);
+    // Prefer the caller's user JWT (anon key + Authorization header) so RLS admin policies
+    // apply and a signed-in admin can verify settings readability. Falls back to the
+    // service-role client when there is no session (e.g. unauthenticated curl).
+    const authHeader = req.headers.get('authorization');
+    const sbForSettings = authHeader && SUPABASE_ANON_KEY
+      ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { headers: { Authorization: authHeader } })
+      : createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+    const { settings } = await loadSettings(sbForSettings);
     settings_row = !!settings;
   } catch (e) {
     settings_dbg = e instanceof Error ? e.message : String(e);
@@ -342,10 +354,10 @@ serve(async (req) => {
 
     // --- ping: no authentication required ---
     if (action === 'ping') {
-      return handlePing();
+      return handlePing(req);
     }
 
-    // ---------- Auth: admin OR scheduler secret ----------
+    // ---------- Auth: admin (session) OR scheduler secret ----------
     const authHeader = req.headers.get('Authorization');
     const secretHeader = req.headers.get('x-auto-blog-secret');
     let userId: string | null = null;
@@ -365,35 +377,19 @@ serve(async (req) => {
       return jsonErr('auth', 'Authentication required. Sign in as admin or provide scheduler secret.', 401);
     }
 
-    // ---------- suggest_topics: AI-suggested topic queue entries ----------
-    if (action === 'suggest_topics') {
-      const { system, user, count = 10 } = b;
-      const text = await geminiText(
-        system || 'You are Punit Kundu\'s Blog Agent topic researcher. Suggest SEO-friendly blog topics. Return ONLY a JSON array of {topic, focus_keyword, category, language}.',
-        user || 'Suggest 10 unique blog post topics.',
-        1500, 0.6
-      );
-      let topics: any[] = [];
-      try { topics = JSON.parse(text); } catch {
-        const m = text.match(/\[[\s\S]*\]/);
-        topics = m ? JSON.parse(m[0]) : [];
-      }
-      if (!Array.isArray(topics)) topics = [];
-      return json({ ok: true, topics: topics.slice(0, count) });
-    }
-
-    // DB client: act as the signed-in admin user (forward their session token) so RLS
-    // admin policies (auth.uid() is not null) grant read/write on the Auto Blog tables.
-    // Falls back to the service-role client for scheduler-triggered runs (no user token).
-    const sb = authHeader
+    // ---------- DB client: use the signed-in user's JWT (anon key + Authorization header)
+    // so RLS admin policies (auth.uid() is not null) grant read/write on the Auto Blog tables.
+    // This works around the project's service-role key not having DB access. Falls back to the
+    // service-role client for scheduler-triggered runs (no user token). ----------
+    const sb = authHeader && SUPABASE_ANON_KEY
       ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { headers: { Authorization: authHeader } })
       : createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
     const { topic_id, force_run } = b;
 
     // ---------- Load settings (self-healing if missing) ----------
-    const settings = await loadSettings(sb);
+    const { settings, settingsErr } = await loadSettings(sb);
     if (!settings) {
-      return jsonErr('settings', 'Auto blog settings not found and could not be self-healed. Run schema migration (seed-auto-blog-settings.sql).', 500);
+      return jsonErr('settings', 'Auto blog settings not found and could not be self-healed. Run schema migration (seed-auto-blog-settings.sql).', 500, undefined, undefined, settingsErr);
     }
     if (!settings.enabled && !force_run) {
       return jsonErr('disabled', 'Auto blog is disabled. Enable it in admin settings.', 400);
@@ -619,7 +615,7 @@ STRICT RULES:
     if (insertErr) {
       await sb.from('topic_queue').update({ status: 'skipped', reason: `DB insert failed: ${insertErr.message}`, last_checked_at: now }).eq('id', topicRow.id);
       await sb.from('auto_blog_run_log').insert({ topic, focus_keyword, result: 'failed', status: 'db_error', errors: insertErr.message, ai_calls: aiCalls });
-      return jsonErr('db_insert', insertErr.message, 500);
+      return jsonErr('db_insert', insertErr.message, 500, undefined, undefined, insertErr);
     }
 
     // Mark topic as used
@@ -657,6 +653,15 @@ STRICT RULES:
     if (err instanceof UpstreamError) {
       return jsonErr('handler', err.message, 500, err.status, err.snippet);
     }
-    return jsonErr('handler', err instanceof Error ? err.message : 'Auto blog agent failed', 500);
+    const dbErr = err && typeof err === 'object' ? err : {};
+    return json({
+      ok: false,
+      stage: 'handler',
+      error: err instanceof Error ? err.message : 'Auto blog agent failed',
+      db_code: dbErr.code,
+      db_message: dbErr.message,
+      db_details: dbErr.details,
+      db_hint: dbErr.hint,
+    }, 500);
   }
 });

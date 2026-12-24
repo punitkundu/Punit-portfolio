@@ -70,7 +70,13 @@
     if(!sb || !sb.functions){
       throw new Error('Supabase client not initialized. AI backend not reachable.');
     }
-    const { data, error } = await sb.functions.invoke('ai-writer', { body: { ...body, action: body.action || body.mode } });
+    // Forward the signed-in admin's session token so the Edge Function can verify the caller.
+    let headers = {};
+    try{
+      const { data: { session } } = await sb.auth.getSession();
+      if(session && session.access_token) headers.Authorization = 'Bearer ' + session.access_token;
+    }catch(e){}
+    const { data, error } = await sb.functions.invoke('ai-writer', { body: { ...body, action: body.action || body.mode }, headers });
     if(error){
       let m = error.message;
       if(m && m.includes('fetch')) m = 'AI backend not reachable. Check your network and Supabase configuration.';

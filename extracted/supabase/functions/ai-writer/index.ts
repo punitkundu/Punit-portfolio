@@ -26,7 +26,7 @@ class UpstreamError extends Error {
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-auto-blog-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
 };
 
@@ -269,7 +269,7 @@ serve(async (req) => {
       return jsonErr('parse', 'Invalid JSON body', 400);
     }
     const { action, mode } = b;
-    const act = action ?? mode;
+    let act = action ?? mode;
 
     // --- ping: no authentication required (usable via curl and by the Test AI connection button) ---
     if (act === 'ping') {

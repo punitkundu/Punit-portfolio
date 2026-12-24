@@ -148,7 +148,8 @@ function card(p){var t=tags(p.tags)[0];return '<a class="card" href="/blog/'+esc
 
 function list(){
   seo({title:'Blog | Punit Kundu',desc:'Articles by Punit Kundu on cricket and fast bowling, AI-assisted development, video editing and digital marketing.',url:SITE+'/blog',img:SITE+'/assets/profile-blazer.jpg'});
-  sb.from('blog_posts').select(FIELDS).eq('published',true).order('published_at',{ascending:false}).then(function(r){
+  sb.from('blog_posts').select('*').eq('published',true).order('published_at',{ascending:false}).then(function(r){
+    if(r.error){ document.getElementById('app').innerHTML='<p class="empty">Blog posts table not found. Please run extracted/supabase/schema.sql in Supabase SQL Editor.</p>'; return; }
     var ps=(r.data||[]).filter(function(p){return !p.published_at || new Date(p.published_at) <= new Date(nowIso)});
     if(ps.length){var bs=document.createElement('script');bs.type='application/ld+json';bs.textContent=JSON.stringify({'@context':'https://schema.org','@type':'Blog',name:'Punit Kundu Blog',url:SITE+'/blog',author:{'@type':'Person',name:'Punit Kundu'},blogPost:ps.map(function(p){return{'@type':'BlogPosting',headline:p.title,url:SITE+'/blog/'+p.slug,datePublished:p.published_at}})});document.head.appendChild(bs)}
     var all={};ps.forEach(function(p){tags(p.tags).forEach(function(t){all[t]=1})});
@@ -166,6 +167,7 @@ function list(){
 
 function post(slug){
   sb.from('blog_posts').select('*').eq('slug',slug).eq('published',true).maybeSingle().then(function(r){
+    if(r.error){ document.getElementById('app').innerHTML='<p class="empty">Could not load article. Please check Supabase connection.</p>'; return; }
     var p=r.data;
     if(!p || (p.published_at && new Date(p.published_at) > new Date(nowIso))){seo({title:'Article not found | Punit Kundu',desc:'This article could not be found.',url:SITE+'/blog',img:SITE+'/assets/profile-blazer.jpg',noindex:1});
       app.innerHTML='<div class="wrap narrow"><div class="empty"><h1>NOT <em>FOUND</em></h1><p>This article does not exist or is not published yet.</p><p><a class="back" href="/blog">Back to all articles</a></p></div></div>';return}
@@ -196,7 +198,7 @@ function post(slug){
     var cp=document.getElementById('cp');cp.onclick=function(){var d=function(){cp.textContent='Copied';setTimeout(function(){cp.textContent='Copy link'},1800)};if(navigator.clipboard)navigator.clipboard.writeText(url).then(d,function(){});else d()};
     var hs=[].slice.call(document.querySelectorAll('.prose h2'));
     if(hs.length>=3){var tc=document.getElementById('toc');tc.hidden=false;tc.innerHTML='<div class="tt">In this article</div><ol>'+hs.map(function(h){return '<li><a href="#'+h.id+'">'+esc(h.textContent)+'</a></li>'}).join('')+'</ol>'}
-    sb.from('blog_posts').select(FIELDS).eq('published',true).neq('id',p.id).order('published_at',{ascending:false}).limit(3).then(function(x){var o=x.data||[];if(o.length)document.getElementById('rel').innerHTML='<h2>KEEP READING</h2><div class="grid" style="padding-bottom:0">'+o.map(card).join('')+'</div>'});
+    sb.from('blog_posts').select('*').eq('published',true).neq('id',p.id).order('published_at',{ascending:false}).limit(3).then(function(x){var o=x.data||[];if(o.length)document.getElementById('rel').innerHTML='<h2>KEEP READING</h2><div class="grid" style="padding-bottom:0">'+o.map(card).join('')+'</div>'});
   });
 }
 
