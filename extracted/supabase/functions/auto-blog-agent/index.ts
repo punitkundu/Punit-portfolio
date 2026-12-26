@@ -42,9 +42,13 @@ function json(body: Record<string, unknown>, status = 200) {
 
 /* Structured error: {ok:false, stage, error, db_code, db_message, db_details, db_hint,
    upstream_status, upstream_body_snippet (<=300 chars, no key)} */
-function jsonErr(stage: string, message: string, status = 500, upstream_status?: number, upstream_body?: string, dbErr?: any) {
+function jsonErr(stage: string, message: string, status = 500, upstream_status?: number, upstream_body?: string, dbErr?: any, reason?: string) {
   const snippet = upstream_body == null ? undefined : String(upstream_body).slice(0, 300);
-  const body: any = { ok: false, stage, error: message, upstream_status, upstream_body_snippet: snippet };
+  // Back-compat: some call sites pass { reason } as dbErr (6th arg). Promote it to reason.
+  if (reason === undefined && dbErr && typeof dbErr === 'object' && 'reason' in dbErr) {
+    reason = (dbErr as { reason?: string }).reason;
+  }
+  const body: any = { ok: false, stage, error: message, upstream_status, upstream_body_snippet: snippet, reason };
   if (dbErr) {
     body.db_code = dbErr.code;
     body.db_message = dbErr.message;
@@ -52,6 +56,27 @@ function jsonErr(stage: string, message: string, status = 500, upstream_status?:
     body.db_hint = dbErr.hint;
   }
   return json(body, status);
+}
+
+/* ---------- Validate a signed-in user's JWT via the Supabase Auth API ---------- */
+/* Tries the public anon key first, then the service-role key as apikey. The
+   service-role key in this project reaches the Auth API even though it lacks DB access. */
+async function validateUser(jwt: string): Promise<{ id: string } | null> {
+  if (!jwt || !SUPABASE_URL) return null;
+  const keys = [SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY].filter(Boolean) as string[];
+  for (const key of keys) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        headers: { Authorization: `Bearer ${jwt}`, apikey: key },
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data && typeof data === 'object' && data.id) {
+        return { id: String(data.id) };
+      }
+    } catch {}
+  }
+  return null;
 }
 
 /* ---------- Gemini via official REST endpoint (key in x-goog-api-key header) ---------- */
@@ -363,18 +388,36 @@ serve(async (req) => {
     let userId: string | null = null;
     let isScheduler = false;
 
-    if (secretHeader && AUTO_BLOG_SECRET && secretHeader === AUTO_BLOG_SECRET) {
+    // Scheduler secret path
+    if (secretHeader) {
+      if (!AUTO_BLOG_SECRET) {
+        return jsonErr('auth', 'Scheduler secret not configured on server.', 500, undefined, undefined, { reason: 'bad_scheduler_secret' });
+      }
+      if (secretHeader !== AUTO_BLOG_SECRET) {
+        return jsonErr('auth', 'Bad scheduler secret.', 401, undefined, undefined, { reason: 'bad_scheduler_secret' });
+      }
       isScheduler = true;
       userId = 'scheduler';
-    } else if (authHeader && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
-      try {
-        const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-        const { data: { user }, error: authErr } = await sbAdmin.auth.getUser(authHeader.replace('Bearer ', ''));
-        if (!authErr && user) userId = user.id;
-      } catch {}
+    } else if (authHeader) {
+      if (!authHeader.toLowerCase().startsWith('bearer ')) {
+        return jsonErr('auth', 'No valid authorization header.', 401, undefined, undefined, { reason: 'no_authorization_header' });
+      }
+      const token = authHeader.slice(7).trim();
+      if (!token) {
+        return jsonErr('auth', 'No valid authorization header.', 401, undefined, undefined, { reason: 'no_authorization_header' });
+      }
+      // Validate the signed-in user's JWT directly via the Supabase Auth API so the
+      // result does not depend on supabase-js getUser() internals or on which key
+      // (anon / service-role) is configured. Any authenticated user is admin — this
+      // matches the admin panel where anyone who can sign in is admin (RLS:
+      // auth.uid() is not null).
+      const user = await validateUser(token);
+      if (user) userId = user.id;
+    } else {
+      return jsonErr('auth', 'Authentication required. Sign in as admin or provide scheduler secret.', 401, undefined, undefined, { reason: 'no_authorization_header' });
     }
     if (!userId) {
-      return jsonErr('auth', 'Authentication required. Sign in as admin or provide scheduler secret.', 401);
+      return jsonErr('auth', 'Authentication required. Sign in as admin or provide scheduler secret.', 401, undefined, undefined, { reason: 'token_invalid_or_expired' });
     }
 
     // ---------- DB client: use the signed-in user's JWT (anon key + Authorization header)

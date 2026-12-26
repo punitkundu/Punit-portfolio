@@ -722,14 +722,16 @@ async function abRequest(errorPrefix, request){
     return result;
   }catch(error){ toast(`${errorPrefix}: ${error.message||error}`,true); return null; }
 }
-function abAuthHeaders(){
-  const headers = {};
-  try{ const s = sb.auth.session(); if(s && s.access_token) headers.Authorization = 'Bearer ' + s.access_token; }catch(e){}
-  // Fall back to the public anon key so unauthenticated callers (e.g. "Test AI connection" without a session)
-  // still pass the platform's Authorization-header wall. The anon key is public by design.
-  if(!headers.Authorization && SUPABASE_KEY){
-    headers.Authorization = 'Bearer ' + SUPABASE_KEY;
-  }
+async function abAuthHeaders(){
+  const headers = { apikey: SUPABASE_KEY };
+  try{
+    let { data: { session } } = await sb.auth.getSession();
+    if(!session || !session.access_token){
+      const r = await sb.auth.refreshSession().catch(() => ({ data: { session: null } }));
+      session = r.data.session;
+    }
+    if(session && session.access_token) headers.Authorization = 'Bearer ' + session.access_token;
+  }catch(e){}
   return headers;
 }
 async function loadAutoBlogData(){
@@ -1086,7 +1088,7 @@ async function bindAutoBlogEvents(){
   $('ab-suggest').onclick = async () => {
     const btn = $('ab-suggest'); abSetBtnLoading(btn,true,'Suggesting...');
     try{
-      const {data, error} = await sb.functions.invoke('auto-blog-agent', { body: { action: 'suggest_topics', count: 10, system: `You are Punit Kundu's Blog Agent topic researcher. Suggest 10 SEO-friendly blog post topics in niches: cricket, fast bowling, fitness, injury prevention, digital marketing with AI, organic food, AI tools. Return ONLY a JSON array of objects: { topic, focus_keyword, category, language }.`, user: `Suggest 10 unique blog post topics for Punit Kundu's blog. Focus on: fast bowling, cricket fitness, injury prevention, AI in digital marketing, organic food, AI video editing tools. For each provide: topic title, focus keyword, category, language. Return as JSON array only.` }, headers: abAuthHeaders() });
+      const {data, error} = await sb.functions.invoke('auto-blog-agent', { body: { action: 'suggest_topics', count: 10, system: `You are Punit Kundu's Blog Agent topic researcher. Suggest 10 SEO-friendly blog post topics in niches: cricket, fast bowling, fitness, injury prevention, digital marketing with AI, organic food, AI tools. Return ONLY a JSON array of objects: { topic, focus_keyword, category, language }.`, user: `Suggest 10 unique blog post topics for Punit Kundu's blog. Focus on: fast bowling, cricket fitness, injury prevention, AI in digital marketing, organic food, AI video editing tools. For each provide: topic title, focus keyword, category, language. Return as JSON array only.` }, headers: await abAuthHeaders() });
       if(error) throw error;
       if(data?.error) throw new Error(data.error);
       const suggestions = (data?.topics || data?.suggestions || []).slice(0,10);
@@ -1110,7 +1112,7 @@ async function bindAutoBlogEvents(){
   $('ab-test-ai').onclick = async () => {
     const btn = $('ab-test-ai'); abSetBtnLoading(btn,true,'Testing...');
     try{
-      const {data, error} = await sb.functions.invoke('auto-blog-agent', { body: { action: 'ping' }, headers: abAuthHeaders() });
+      const {data, error} = await sb.functions.invoke('auto-blog-agent', { body: { action: 'ping' }, headers: await abAuthHeaders() });
       let detail = null;
       if(error){ try{ detail = await error.context.json(); }catch(e){ detail = {ok:false, error: error.message||String(e)}; } }
       else if(data && data.ok === false) detail = data;
@@ -1151,7 +1153,7 @@ async function runAutoBlogAgent(topicId, btn){
   const startedAt = new Date().toISOString();
   try{
     const body = topicId ? { action:'run_now', topic_id: topicId, force_run:true } : { action:'run_now', force_run:true };
-    const {data, error} = await sb.functions.invoke('auto-blog-agent', { body, headers: abAuthHeaders() });
+    const {data, error} = await sb.functions.invoke('auto-blog-agent', { body, headers: await abAuthHeaders() });
     if(error) throw error;
     if(data?.error) throw new Error(data.error);
     const msg = data?.message || data?.status || 'Run complete';
@@ -1164,7 +1166,7 @@ async function runAutoBlogAgent(topicId, btn){
     let message = err.message||String(err);
     let stage = null, upstream = null;
     if(err.context?.json){
-      try{ const detail=await err.context.json(); if(detail.error) message=detail.error; stage=detail.stage; upstream=detail.upstream_status; }
+      try{ const detail=await err.context.json(); if(detail.error) message=detail.error; stage=detail.stage; upstream=detail.upstream_status; if(detail.reason) message += ` [${detail.reason}]`; }
       catch(detailError){ message += ` (${detailError.message||detailError})`; }
     }
     const tail = [(stage?`[stage:${stage}]`:''),(upstream?`[http:${upstream}]`:'')].filter(Boolean).join(' ');

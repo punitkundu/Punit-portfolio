@@ -6,6 +6,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 /* SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically by Supabase. */
 const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') || Deno.env.get('GOOGLE_API_KEY');
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
+const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY');
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const AUTO_BLOG_SECRET = Deno.env.get('AUTO_BLOG_SECRET'); // reported by ping only, never returned
 
@@ -39,9 +40,34 @@ function json(body: Record<string, unknown>, status = 200) {
 
 /* Structured error the frontend/toast displays:
    {ok:false, stage, error, upstream_status, upstream_body_snippet (<=300 chars, no key)} */
-function jsonErr(stage: string, message: string, status = 500, upstream_status?: number, upstream_body?: string) {
+function jsonErr(stage: string, message: string, status = 500, upstream_status?: number, upstream_body?: string, reason?: string) {
   const snippet = upstream_body == null ? undefined : String(upstream_body).slice(0, 300);
-  return json({ ok: false, stage, error: message, upstream_status, upstream_body_snippet: snippet }, status);
+  // Back-compat: some call sites pass { reason } object as reason. Extract the string.
+  if (reason && typeof reason === 'object' && 'reason' in reason) {
+    reason = (reason as { reason?: string }).reason;
+  }
+  return json({ ok: false, stage, error: message, upstream_status, upstream_body_snippet: snippet, reason }, status);
+}
+
+/* ---------- Validate a signed-in user's JWT via the Supabase Auth API ---------- */
+/* Tries the public anon key first, then the service-role key as apikey. The
+   service-role key in this project reaches the Auth API even though it lacks DB access. */
+async function validateUser(jwt: string): Promise<{ id: string } | null> {
+  if (!jwt || !SUPABASE_URL) return null;
+  const keys = [SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY].filter(Boolean) as string[];
+  for (const key of keys) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        headers: { Authorization: `Bearer ${jwt}`, apikey: key },
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data && typeof data === 'object' && data.id) {
+        return { id: String(data.id) };
+      }
+    } catch {}
+  }
+  return null;
 }
 
 /* ---------- Gemini chat via official REST endpoint (key in x-goog-api-key header) ---------- */
@@ -279,17 +305,26 @@ serve(async (req) => {
     // --- Auth check: only logged-in admins may call the generation actions ---
     const authHeader = req.headers.get('Authorization');
     let userId: string | null = null;
-    if (authHeader && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
-      try {
-        const sbAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-        const { data: { user }, error: authErr } = await sbAdmin.auth.getUser(authHeader.replace('Bearer ', ''));
-        if (!authErr && user) {
-          userId = user.id;
-        }
-      } catch {}
+    if (authHeader) {
+      if (!authHeader.toLowerCase().startsWith('bearer ')) {
+        return jsonErr('auth', 'No valid authorization header.', 401, undefined, undefined, { reason: 'no_authorization_header' });
+      }
+      const token = authHeader.slice(7).trim();
+      if (!token) {
+        return jsonErr('auth', 'No valid authorization header.', 401, undefined, undefined, { reason: 'no_authorization_header' });
+      }
+      // Validate the signed-in user's JWT directly via the Supabase Auth API so the
+      // result does not depend on supabase-js getUser() internals or on which key
+      // (anon / service-role) is configured. Any authenticated user is admin — this
+      // matches the admin panel where anyone who can sign in is admin (RLS:
+      // auth.uid() is not null).
+      const user = await validateUser(token);
+      if (user) userId = user.id;
+    } else {
+      return jsonErr('auth', 'Authentication required. Sign in as admin.', 401, undefined, undefined, { reason: 'no_authorization_header' });
     }
     if (!userId) {
-      return jsonErr('auth', 'Authentication required. Sign in as admin.', 401);
+      return jsonErr('auth', 'Authentication required. Sign in as admin.', 401, undefined, undefined, { reason: 'token_invalid_or_expired' });
     }
 
     // --- Rate limiting ---

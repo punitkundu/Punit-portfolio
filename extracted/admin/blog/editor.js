@@ -71,9 +71,13 @@
       throw new Error('Supabase client not initialized. AI backend not reachable.');
     }
     // Forward the signed-in admin's session token so the Edge Function can verify the caller.
-    let headers = {};
+    let headers = { apikey: SUPABASE_KEY };
     try{
-      const { data: { session } } = await sb.auth.getSession();
+      let { data: { session } } = await sb.auth.getSession();
+      if(!session || !session.access_token){
+        const r = await sb.auth.refreshSession().catch(() => ({ data: { session: null } }));
+        session = r.data.session;
+      }
       if(session && session.access_token) headers.Authorization = 'Bearer ' + session.access_token;
     }catch(e){}
     const { data, error } = await sb.functions.invoke('ai-writer', { body: { ...body, action: body.action || body.mode }, headers });
