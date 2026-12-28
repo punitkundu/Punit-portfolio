@@ -13,7 +13,7 @@ const AUTO_BLOG_SECRET = Deno.env.get('AUTO_BLOG_SECRET'); // reported by ping o
 /* Current Gemini Flash model, with a fallback list tried on 404. */
 /* The free-tier generateContent (v1beta) now requires the newer Flash model names;
    the API rejects gemini-1.5/2.0/2.5-flash with 404 and points to these replacements. */
-const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+const GEMINI_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'];
 
 class UpstreamError extends Error {
   status: number;
@@ -103,7 +103,50 @@ async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: 
     const msg = data.error?.message || `Gemini request failed (${res.status})`;
     const snippet = JSON.stringify(data).slice(0, 300);
     attempts.push(`${model} HTTP ${res.status}: ${msg} | body=${snippet}`);
-    if (res.status === 404) continue; // model not available: try the next one
+    const isNotFound = res.status === 404 || /not found|model.*not.*found/i.test(msg);
+    const isQuota = res.status === 429;
+    if (isQuota) {
+      // Read retry delay from error
+      let retryAfter = 0;
+      const retryInfo = (data.error?.details || []).find((d: any) => d?.['@type']?.includes('RetryInfo'));
+      if (retryInfo?.retryDelay) {
+        const m = String(retryInfo.retryDelay).match(/(\d+)/);
+        retryAfter = m ? parseInt(m[1], 10) : 0;
+      }
+      if (!retryAfter) {
+        const ra = res.headers.get('Retry-After');
+        if (ra) retryAfter = parseInt(ra, 10) || 0;
+      }
+      if (retryAfter > 0 && retryAfter <= 60) {
+        await new Promise(r => setTimeout(r, (retryAfter + 1) * 1000));
+        // retry same model once
+        try {
+          const retryRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+            body: JSON.stringify(reqBody),
+          });
+          let retryData: any = {};
+          try { retryData = await retryRes.json(); } catch {}
+          if (retryRes.ok) {
+            return { text: retryData.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts };
+          }
+          const retryMsg = retryData.error?.message || `Gemini request failed (${retryRes.status})`;
+          if (retryRes.status === 429) {
+            const e: any = new Error(`quota_exceeded`);
+            e.retryAfter = retryAfter;
+            throw e;
+          }
+        } catch (e: any) {
+          if (e?.retryAfter) throw e;
+        }
+      }
+      // Otherwise stop and return quota_exceeded
+      const e: any = new Error('quota_exceeded');
+      e.retryAfter = retryAfter || 60;
+      throw e;
+    }
+    if (isNotFound) continue; // model not available: try the next one
     throw new UpstreamError(`${msg} | upstream_status=${res.status} | upstream_body=${snippet}`, res.status, snippet);
   }
   throw new Error(`Gemini unavailable (tried ${GEMINI_MODELS.join(', ')}). ${attempts.join(' ; ')}`);

@@ -15,7 +15,7 @@ const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const AUTO_BLOG_SECRET = Deno.env.get('AUTO_BLOG_SECRET');
 
 /* Current Gemini Flash model, with a fallback list tried on 404. */
-const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+const GEMINI_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'];
 
 class UpstreamError extends Error {
   status: number;
@@ -110,7 +110,46 @@ async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: 
     const msg = data.error?.message || `Gemini request failed (${res.status})`;
     const snippet = JSON.stringify(data).slice(0, 300);
     attempts.push(`${model} HTTP ${res.status}: ${msg} | body=${snippet}`);
-    if (res.status === 404) continue; // model not available: try the next one
+    const isNotFound = res.status === 404 || /not found|model.*not.*found/i.test(msg);
+    const isQuota = res.status === 429;
+    if (isQuota) {
+      let retryAfter = 0;
+      const retryInfo = (data.error?.details || []).find((d: any) => d?.['@type']?.includes('RetryInfo'));
+      if (retryInfo?.retryDelay) {
+        const m = String(retryInfo.retryDelay).match(/(\d+)/);
+        retryAfter = m ? parseInt(m[1], 10) : 0;
+      }
+      if (!retryAfter) {
+        const ra = res.headers.get('Retry-After');
+        if (ra) retryAfter = parseInt(ra, 10) || 0;
+      }
+      if (retryAfter > 0 && retryAfter <= 60) {
+        await new Promise(r => setTimeout(r, (retryAfter + 1) * 1000));
+        try {
+          const retryRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+            body: JSON.stringify(reqBody),
+          });
+          let retryData: any = {};
+          try { retryData = await retryRes.json(); } catch {}
+          if (retryRes.ok) {
+            return { text: retryData.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts };
+          }
+          if (retryRes.status === 429) {
+            const e: any = new Error('quota_exceeded');
+            e.retryAfter = retryAfter;
+            throw e;
+          }
+        } catch (e: any) {
+          if (e?.retryAfter) throw e;
+        }
+      }
+      const e: any = new Error('quota_exceeded');
+      e.retryAfter = retryAfter || 60;
+      throw e;
+    }
+    if (isNotFound) continue; // model not available: try the next one
     throw new UpstreamError(`${msg} | upstream_status=${res.status} | upstream_body=${snippet}`, res.status, snippet);
   }
   throw new Error(`Gemini unavailable (tried ${GEMINI_MODELS.join(', ')}). ${attempts.join(' ; ')}`);
@@ -478,7 +517,13 @@ serve(async (req) => {
     try {
       research = await geminiResearch(topic, focus_keyword, language);
       aiCalls += 1;
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.message === 'quota_exceeded') {
+        const retryAfter = e.retryAfter || 60;
+        const msg = `Gemini free quota is exhausted. Try again after ${retryAfter}s. Check https://aistudio.google.com/rate-limit`;
+        await sb.from('auto_blog_run_log').insert({ topic, result: 'failed', status: 'quota_exceeded', errors: msg, ai_calls: aiCalls });
+        return json({ ok: false, stage: 'gemini', reason: 'quota_exceeded', model: GEMINI_MODELS[0], retry_after_seconds: retryAfter, message: msg }, 429);
+      }
       await sb.from('topic_queue').update({ status: 'skipped', reason: `Research failed: ${e instanceof Error ? e.message : String(e)}`, last_checked_at: new Date().toISOString() }).eq('id', topicRow.id);
       await sb.from('auto_blog_run_log').insert({ topic, focus_keyword, result: 'failed', status: 'research_error', errors: e instanceof Error ? e.message : String(e), ai_calls: aiCalls });
       return jsonErr('research', e instanceof Error ? e.message : 'Research failed', 500);
