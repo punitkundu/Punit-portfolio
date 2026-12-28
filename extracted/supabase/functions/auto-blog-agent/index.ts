@@ -474,11 +474,11 @@ serve(async (req) => {
     const { topic_id, force_run } = b;
 
     // ---------- Load settings (self-healing if missing) ----------
-    const { settings, settingsErr } = await loadSettings(sb);
+    const { settings, error: settingsErr } = await loadSettings(sb);
     if (!settings) {
       return jsonErr('settings', 'Auto blog settings not found and could not be self-healed. Run schema migration (seed-auto-blog-settings.sql).', 500, undefined, undefined, settingsErr);
     }
-    if (!settings.enabled && !force_run) {
+    if (!settings.enabled && !force_run && !isScheduler) {
       return jsonErr('disabled', 'Auto blog is disabled. Enable it in admin settings.', 400);
     }
 
@@ -489,22 +489,37 @@ serve(async (req) => {
       const scheduledAt = Date.parse(`${topic.schedule_date}T${publishTime}:00+05:30`);
       return Number.isFinite(scheduledAt) && scheduledAt <= Date.now();
     };
+    const isQueued = (t: any) => String(t?.status || '').toLowerCase() === 'queued';
     let topicRow: any = null;
     if (topic_id) {
-      const { data } = await sb.from('topic_queue').select('*').eq('id', topic_id).single();
+      const { data } = await sb.from('topic_queue').select('*').eq('id', topic_id).maybeSingle();
       topicRow = data;
-      if (topicRow && !force_run && !topicIsDue(topicRow)) {
+      if (topicRow && !isQueued(topicRow)) {
+        return json({ ok: false, result: 'skipped', status: `Topic is not queued (status: ${topicRow.status})` });
+      }
+      if (topicRow && !force_run && !isScheduler && !topicIsDue(topicRow)) {
         return json({ ok: true, result: 'skipped', status: `Topic is scheduled for ${topicRow.schedule_date} ${topicRow.schedule_time || settings.default_publish_time || '09:00'} IST` });
       }
     } else {
-      const { data: topics } = await sb.from('topic_queue').select('*').eq('status', 'queued').order('created_at', { ascending: true });
-      topicRow = (topics || []).find(topicIsDue) || null;
+      const { data: topics } = await sb.from('topic_queue').select('*').order('created_at', { ascending: true });
+      const queued = (topics || []).filter(isQueued);
+      if (force_run || isScheduler === false) {
+        // manual run: oldest queued, ignore schedule
+        topicRow = queued[0] || null;
+      } else {
+        // scheduled run: only due topics
+        topicRow = queued.find(topicIsDue) || null;
+      }
     }
 
     if (!topicRow) {
-      const message = 'No due queued topics available';
+      // precise message with counts
+      const { data: all } = await sb.from('topic_queue').select('status');
+      const counts: Record<string, number> = {};
+      for (const r of all || []) { const k = String(r.status || 'null'); counts[k] = (counts[k] || 0) + 1; }
+      const message = `No runnable queued topics. Counts: ${JSON.stringify(counts)}`;
       try { await sb.from('auto_blog_run_log').insert({ topic: message, result: 'skipped', status: 'skipped', errors: null, ai_calls: 0 }); } catch {}
-      return json({ ok: true, result: 'skipped', status: message, errors: null });
+      return json({ ok: true, result: 'skipped', status: message, errors: null, counts });
     }
 
     const { topic, focus_keyword, language } = topicRow;
