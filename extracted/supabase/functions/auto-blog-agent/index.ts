@@ -298,15 +298,20 @@ const DEFAULT_SETTINGS = {
 };
 
 /* ---------- Self-healing settings loader (returns full DB error on failure) ---------- */
-async function loadSettings(sb: any): Promise<{ settings: any | null; error: any | null }> {
-  let { data: settings, error } = await sb.from('auto_blog_settings').select('*').eq('id', 1).maybeSingle();
+async function loadSettings(_sb: any): Promise<{ settings: any | null; error: any | null }> {
+  // Always read settings with the service-role client so RLS never blocks the read.
+  const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+  let { data: settings, error } = await sb.from('auto_blog_settings').select('*').order('id', { ascending: true }).limit(1).maybeSingle();
   if (!error && settings) return { settings, error: null };
   const selectError = error;
-  // Row missing or read failed: create the default row with the service-role client (self-heal), then read it back.
+  // Row missing or read failed: upsert id=1 as fallback, then read it back.
   try {
-    const { data: inserted, error: insErr } = await sb.from('auto_blog_settings').insert({ id: 1, ...DEFAULT_SETTINGS }).select().single();
-    if (!insErr && inserted) return { settings: inserted, error: null };
-    return { settings: null, error: insErr || selectError };
+    const { data: upserted, error: upErr } = await sb.from('auto_blog_settings').upsert({ id: 1, ...DEFAULT_SETTINGS }, { onConflict: 'id' }).select().single();
+    if (!upErr && upserted) return { settings: upserted, error: null };
+    // retry read
+    const { data: settings2, error: err2 } = await sb.from('auto_blog_settings').select('*').order('id', { ascending: true }).limit(1).maybeSingle();
+    if (!err2 && settings2) return { settings: settings2, error: null };
+    return { settings: null, error: upErr || err2 || selectError };
   } catch (e) {
     return { settings: null, error: e || selectError };
   }
