@@ -113,6 +113,24 @@ async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: 
     attempts.push(`${model} HTTP ${res.status}: ${msg} | body=${snippet}`);
     const isNotFound = res.status === 404 || /not found|model.*not.*found/i.test(msg);
     const isQuota = res.status === 429;
+    const isBusy = res.status === 503 || res.status === 500;
+    if (isQuota) { /* keep existing quota handling below by falling through */ }
+    if (isBusy) {
+      // retry same model: 4s then 10s
+      for (const wait of [4000, 10000]) {
+        await new Promise(r => setTimeout(r, wait));
+        try {
+          const retryRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY }, body: JSON.stringify(reqBody),
+          });
+          let retryData: any = {}; try { retryData = await retryRes.json(); } catch {}
+          if (retryRes.ok) return { text: retryData.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts };
+          if (retryRes.status === 429) { /* fall to quota handling */ }
+          if (!(retryRes.status === 503 || retryRes.status === 500)) { /* break to next model */ break; }
+        } catch { break; }
+      }
+      continue; // next model
+    }
     if (isQuota) {
       let retryAfter = 0;
       const retryInfo = (data.error?.details || []).find((d: any) => d?.['@type']?.includes('RetryInfo'));
@@ -425,10 +443,17 @@ async function handlePing(req: Request): Promise<Response> {
 
   let gemini: any = { status: 'not_tested', model: GEMINI_MODELS[0], message: '' };
   try {
-    const { text, model } = await geminiGenerate([{ parts: [{ text: 'say ok' }] }], { maxTokens: 20, temperature: 0 });
+    const p = geminiGenerate([{ parts: [{ text: 'say ok' }] }], { maxTokens: 20, temperature: 0 });
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000));
+    const { text, model } = await Promise.race([p, timeout]) as any;
     gemini = { status: 'ok', model, message: 'Gemini responded: ' + String(text).slice(0, 80) };
   } catch (e) {
-    gemini = { status: 'error', model: GEMINI_MODELS[0], message: e instanceof Error ? e.message : String(e) };
+    const m = e instanceof Error ? e.message : String(e);
+    let reason = 'error';
+    if (m === 'timeout') reason = 'timeout';
+    else if (/503/.test(m)) reason = '503';
+    else if (/429/.test(m)) reason = '429';
+    gemini = { status: 'error', model: GEMINI_MODELS[0], reason, message: m };
   }
   const ok = secrets.GEMINI_API_KEY && gemini.status === 'ok';
   const roleWarning = serviceKeyRole === 'anon' ? 'SUPABASE_SERVICE_ROLE_KEY looks like the anon key (role=anon); topic queries will be blocked by RLS.' : null;
@@ -633,10 +658,33 @@ STRICT RULES:
       3000, 0.5
     );
     aiCalls += 1;
-    try { draft = JSON.parse(draftText); } catch {
-      const m = draftText.match(/\{[\s\S]*\}/);
-      draft = m ? JSON.parse(m[0]) : { title: '', content: draftText };
+    let draft: any = null;
+    const looseParse = (s: string): any => {
+      let t = String(s || '').trim();
+      t = t.replace(/^```[a-z]*\n?/i, '').replace(/```\s*$/i, '');
+      const i = t.indexOf('{'), j = t.lastIndexOf('}');
+      if (i >= 0 && j > i) t = t.slice(i, j + 1);
+      t = t.replace(/,\s*([}\]])/g, '$1');
+      try { return JSON.parse(t); } catch {}
+      // replace raw newlines inside strings
+      try { return JSON.parse(t.replace(/\n/g, '\\n')); } catch {}
+      return null;
+    };
+    draft = looseParse(draftText);
+    if (!draft) {
+      // regex fallback for key fields
+      const g = (re: RegExp) => { const m = draftText.match(re); return m ? m[1] : ''; };
+      draft = {
+        title: g(/"title"\s*:\s*"([^"]*)"/),
+        slug: g(/"slug"\s*:\s*"([^"]*)"/),
+        excerpt: g(/"excerpt"\s*:\s*"([^"]*)"/),
+        seo_title: g(/"seo_title"\s*:\s*"([^"]*)"/),
+        meta_description: g(/"meta_description"\s*:\s*"([^"]*)"/),
+        tags: [],
+        content: draftText,
+      };
     }
+    if (!draft.content) draft.content = draftText;
 
     // ---------- Enrich draft with metadata ----------
     draft.focus_keyword = focus_keyword;
