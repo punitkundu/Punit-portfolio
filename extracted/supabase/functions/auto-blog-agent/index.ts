@@ -13,6 +13,7 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY');
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const AUTO_BLOG_SECRET = Deno.env.get('AUTO_BLOG_SECRET');
+const SB_SERVICE: any = createClient(SUPABASE_URL || '', SUPABASE_SERVICE_KEY || '');
 
 /* Current Gemini Flash model, with a fallback list tried on 404. */
 const GEMINI_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'];
@@ -373,19 +374,29 @@ function validateQuality(post: any, settings: any, existingSlugs: string[]): { p
 }
 
 /* ---------- ping: works without a user session ---------- */
+function decodeJwtRole(key: string | null): string | null {
+  if (!key) return null;
+  try {
+    const parts = key.split('.');
+    if (parts.length < 2) return null;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload?.role === 'string' ? payload.role : null;
+  } catch { return null; }
+}
+
 async function handlePing(req: Request): Promise<Response> {
+  const serviceKeyRole = decodeJwtRole(SUPABASE_SERVICE_KEY);
   const secrets = {
     GEMINI_API_KEY: !!GEMINI_API_KEY,
     AUTO_BLOG_SECRET: !!AUTO_BLOG_SECRET,
     SUPABASE_URL: !!SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY: !!SUPABASE_SERVICE_KEY,
   };
+  const serviceKeyLength = SUPABASE_SERVICE_KEY ? SUPABASE_SERVICE_KEY.length : 0;
+
   let settings_row = false;
   let settings_dbg: any = null;
   try {
-    // Prefer the caller's user JWT (anon key + Authorization header) so RLS admin policies
-    // apply and a signed-in admin can verify settings readability. Falls back to the
-    // service-role client when there is no session (e.g. unauthenticated curl).
     const authHeader = req.headers.get('authorization');
     const sbForSettings = authHeader && SUPABASE_ANON_KEY
       ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { headers: { Authorization: authHeader } })
@@ -395,6 +406,23 @@ async function handlePing(req: Request): Promise<Response> {
   } catch (e) {
     settings_dbg = e instanceof Error ? e.message : String(e);
   }
+
+  // Count topic_queue through the service-role client.
+  let topicCount: number | null = null;
+  let topicCountError: any = null;
+  let topicStatusCounts: Record<string, number> = {};
+  try {
+    const { count, error } = await SB_SERVICE.from('topic_queue').select('*', { count: 'exact', head: true });
+    if (error) { topicCountError = { code: error.code, message: error.message, details: error.details, hint: error.hint }; }
+    else { topicCount = count ?? 0; }
+    const { data: rows, error: e2 } = await SB_SERVICE.from('topic_queue').select('status');
+    if (!e2 && Array.isArray(rows)) {
+      for (const r of rows) { const k = String(r.status || 'null'); topicStatusCounts[k] = (topicStatusCounts[k] || 0) + 1; }
+    }
+  } catch (e) {
+    topicCountError = { message: e instanceof Error ? e.message : String(e) };
+  }
+
   let gemini: any = { status: 'not_tested', model: GEMINI_MODELS[0], message: '' };
   try {
     const { text, model } = await geminiGenerate([{ parts: [{ text: 'say ok' }] }], { maxTokens: 20, temperature: 0 });
@@ -403,7 +431,20 @@ async function handlePing(req: Request): Promise<Response> {
     gemini = { status: 'error', model: GEMINI_MODELS[0], message: e instanceof Error ? e.message : String(e) };
   }
   const ok = secrets.GEMINI_API_KEY && gemini.status === 'ok';
-  return json({ ok, secrets, settings_row, settings_dbg, gemini }, ok ? 200 : 500);
+  const roleWarning = serviceKeyRole === 'anon' ? 'SUPABASE_SERVICE_ROLE_KEY looks like the anon key (role=anon); topic queries will be blocked by RLS.' : null;
+  return json({
+    ok,
+    secrets,
+    service_key_length: serviceKeyLength,
+    service_key_role: serviceKeyRole,
+    service_key_warning: roleWarning,
+    settings_row,
+    settings_dbg,
+    topic_count: topicCount,
+    topic_status_counts: topicStatusCounts,
+    topic_count_error: topicCountError,
+    gemini,
+  }, ok ? 200 : 500);
 }
 
 serve(async (req) => {
@@ -483,6 +524,7 @@ serve(async (req) => {
     }
 
     // ---------- Pick topic ----------
+    // Topic queries ALWAYS use the service-role client (SB_SERVICE) so RLS never hides rows.
     const topicIsDue = (topic: any) => {
       if (!topic.schedule_date) return true;
       const publishTime = topic.schedule_time || settings.default_publish_time || settings.schedule_time || '09:00';
@@ -491,35 +533,52 @@ serve(async (req) => {
     };
     const isQueued = (t: any) => String(t?.status || '').toLowerCase() === 'queued';
     let topicRow: any = null;
+    let topicQueryError: any = null;
     if (topic_id) {
-      const { data } = await sb.from('topic_queue').select('*').eq('id', topic_id).maybeSingle();
+      const { data, error } = await SB_SERVICE.from('topic_queue').select('*').eq('id', topic_id).maybeSingle();
+      if (error) { topicQueryError = { code: error.code, message: error.message, details: error.details, hint: error.hint }; }
       topicRow = data;
-      if (topicRow && !isQueued(topicRow)) {
-        return json({ ok: false, result: 'skipped', status: `Topic is not queued (status: ${topicRow.status})` });
+      if (topicQueryError) {
+        return jsonErr('topic_select', 'Topic query failed', 500, undefined, undefined, topicQueryError);
+      }
+      // any status except 'published' is selectable for an explicit run
+      if (topicRow && String(topicRow.status || '').toLowerCase() === 'published') {
+        return json({ ok: false, result: 'skipped', status: `Topic is already published (status: ${topicRow.status})` });
       }
       if (topicRow && !force_run && !isScheduler && !topicIsDue(topicRow)) {
         return json({ ok: true, result: 'skipped', status: `Topic is scheduled for ${topicRow.schedule_date} ${topicRow.schedule_time || settings.default_publish_time || '09:00'} IST` });
       }
-    } else {
-      const { data: topics } = await sb.from('topic_queue').select('*').order('created_at', { ascending: true });
-      const queued = (topics || []).filter(isQueued);
-      if (force_run || isScheduler === false) {
-        // manual run: oldest queued, ignore schedule
-        topicRow = queued[0] || null;
-      } else {
-        // scheduled run: only due topics
-        topicRow = queued.find(topicIsDue) || null;
+    } else if (force_run || !isScheduler) {
+      // manual run: oldest queued, ignore schedule/enabled
+      const { data, error } = await SB_SERVICE.from('topic_queue').select('*').ilike('status', 'queued').order('id', { ascending: true }).limit(1);
+      if (error) { topicQueryError = { code: error.code, message: error.message, details: error.details, hint: error.hint }; }
+      if (topicQueryError) {
+        return jsonErr('topic_select', 'Topic query failed', 500, undefined, undefined, topicQueryError);
       }
+      topicRow = Array.isArray(data) && data.length ? data[0] : null;
+    } else {
+      // scheduled run: only due queued topics
+      const { data, error } = await SB_SERVICE.from('topic_queue').select('*').ilike('status', 'queued').order('id', { ascending: true });
+      if (error) { topicQueryError = { code: error.code, message: error.message, details: error.details, hint: error.hint }; }
+      if (topicQueryError) {
+        return jsonErr('topic_select', 'Topic query failed', 500, undefined, undefined, topicQueryError);
+      }
+      const queued = data || [];
+      topicRow = queued.find(topicIsDue) || null;
     }
 
     if (!topicRow) {
-      // precise message with counts
-      const { data: all } = await sb.from('topic_queue').select('status');
+      // precise message with counts per distinct status
+      const { data: all, error: cntErr } = await SB_SERVICE.from('topic_queue').select('status');
       const counts: Record<string, number> = {};
-      for (const r of all || []) { const k = String(r.status || 'null'); counts[k] = (counts[k] || 0) + 1; }
-      const message = `No runnable queued topics. Counts: ${JSON.stringify(counts)}`;
-      try { await sb.from('auto_blog_run_log').insert({ topic: message, result: 'skipped', status: 'skipped', errors: null, ai_calls: 0 }); } catch {}
-      return json({ ok: true, result: 'skipped', status: message, errors: null, counts });
+      if (!cntErr && Array.isArray(all)) {
+        for (const r of all) { const k = String(r.status || 'null'); counts[k] = (counts[k] || 0) + 1; }
+      }
+      const message = `No runnable queued topics in table "topic_queue". Counts by status: ${JSON.stringify(counts)}`;
+      const payload: any = { ok: true, result: 'skipped', status: message, errors: null, counts, table: 'topic_queue' };
+      if (cntErr) payload.count_error = { code: cntErr.code, message: cntErr.message, details: cntErr.details, hint: cntErr.hint };
+      try { await SB_SERVICE.from('auto_blog_run_log').insert({ topic: message, result: 'skipped', status: 'skipped', errors: null, ai_calls: 0 }); } catch {}
+      return json(payload);
     }
 
     const { topic, focus_keyword, language } = topicRow;
@@ -544,7 +603,7 @@ serve(async (req) => {
         await sb.from('auto_blog_run_log').insert({ topic, result: 'failed', status: 'quota_exceeded', errors: msg, ai_calls: aiCalls });
         return json({ ok: false, stage: 'gemini', reason: 'quota_exceeded', model: GEMINI_MODELS[0], retry_after_seconds: retryAfter, message: msg }, 429);
       }
-      await sb.from('topic_queue').update({ status: 'skipped', reason: `Research failed: ${e instanceof Error ? e.message : String(e)}`, last_checked_at: new Date().toISOString() }).eq('id', topicRow.id);
+      await SB_SERVICE.from('topic_queue').update({ status: 'skipped', reason: `Research failed: ${e instanceof Error ? e.message : String(e)}`, last_checked_at: new Date().toISOString() }).eq('id', topicRow.id);
       await sb.from('auto_blog_run_log').insert({ topic, focus_keyword, result: 'failed', status: 'research_error', errors: e instanceof Error ? e.message : String(e), ai_calls: aiCalls });
       return jsonErr('research', e instanceof Error ? e.message : 'Research failed', 500);
     }
@@ -721,13 +780,13 @@ STRICT RULES:
 
     const { data: inserted, error: insertErr } = await sb.from('blog_posts').insert(obj).select().single();
     if (insertErr) {
-      await sb.from('topic_queue').update({ status: 'skipped', reason: `DB insert failed: ${insertErr.message}`, last_checked_at: now }).eq('id', topicRow.id);
+      await SB_SERVICE.from('topic_queue').update({ status: 'skipped', reason: `DB insert failed: ${insertErr.message}`, last_checked_at: now }).eq('id', topicRow.id);
       await sb.from('auto_blog_run_log').insert({ topic, focus_keyword, result: 'failed', status: 'db_error', errors: insertErr.message, ai_calls: aiCalls });
       return jsonErr('db_insert', insertErr.message, 500, undefined, undefined, insertErr);
     }
 
     // Mark topic as used
-    await sb.from('topic_queue').update({ status: 'used', used_at: now, used_for_post_id: inserted.id, last_checked_at: now }).eq('id', topicRow.id);
+    await SB_SERVICE.from('topic_queue').update({ status: 'used', used_at: now, used_for_post_id: inserted.id, last_checked_at: now }).eq('id', topicRow.id);
 
     // Insert run log
     const runResult = publishNow ? 'success' : (quality.passed ? 'success' : 'draft_saved');
