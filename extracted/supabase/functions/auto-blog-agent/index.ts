@@ -81,7 +81,7 @@ async function validateUser(jwt: string): Promise<{ id: string } | null> {
 }
 
 /* ---------- Gemini via official REST endpoint (key in x-goog-api-key header) ---------- */
-interface GemResult { text: string; model: string; attempts: string[]; }
+interface GemResult { text: string; model: string; attempts: string[]; finishReason?: string; }
 
 async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: number; temperature?: number } = {}): Promise<GemResult> {
   if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY/GOOGLE_API_KEY is not configured on the server');
@@ -106,7 +106,7 @@ async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: 
     let data: any = {};
     try { data = await res.json(); } catch {}
     if (res.ok) {
-      return { text: data.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts };
+      return { text: data.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts, finishReason: data.candidates?.[0]?.finishReason };
     }
     const msg = data.error?.message || `Gemini request failed (${res.status})`;
     const snippet = JSON.stringify(data).slice(0, 300);
@@ -124,7 +124,7 @@ async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: 
             method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY }, body: JSON.stringify(reqBody),
           });
           let retryData: any = {}; try { retryData = await retryRes.json(); } catch {}
-          if (retryRes.ok) return { text: retryData.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts };
+          if (retryRes.ok) return { text: retryData.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts, finishReason: retryData.candidates?.[0]?.finishReason };
           if (retryRes.status === 429) { /* fall to quota handling */ }
           if (!(retryRes.status === 503 || retryRes.status === 500)) { /* break to next model */ break; }
         } catch { break; }
@@ -153,7 +153,7 @@ async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: 
           let retryData: any = {};
           try { retryData = await retryRes.json(); } catch {}
           if (retryRes.ok) {
-            return { text: retryData.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts };
+            return { text: retryData.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts, finishReason: retryData.candidates?.[0]?.finishReason };
           }
           if (retryRes.status === 429) {
             const e: any = new Error('quota_exceeded');
@@ -633,57 +633,67 @@ serve(async (req) => {
       return jsonErr('research', e instanceof Error ? e.message : 'Research failed', 500);
     }
 
-    // ---------- Generate full draft ----------
+    // ---------- Generate ARTICLE as plain Markdown (separate call, no JSON) ----------
     const researchText = `RESEARCH FINDINGS:\n${research.answer}\n\nSOURCES:\n${JSON.stringify(research.sources, null, 2)}\n\n`;
-    const draftText = await geminiText(
-      `You are Punit Kundu's Blog Agent. Write a complete SEO blog post in ${language} for Punit Kundu (fast bowler, Kaithal Haryana, founder of Kundu Naturals, AI developer).
+    const healthTerms = ['injury','injured','pain','treatment','dosage','medicine','physio','rehab','health','fitness','diet'];
+    const isHealthTopic = healthTerms.some(t => (topic + ' ' + focus_keyword).toLowerCase().includes(t));
+
+    let article = '';
+    const articleSystem = `You are Punit Kundu's Blog Agent. Write a complete blog article in ${language} as plain Markdown only. No JSON, no code fences, no frontmatter.
 
 STRICT RULES:
 - Blog brief: ${aboutBlog}
 - Target reader: ${targetReader}
-- Use ONLY facts from the RESEARCH FINDINGS above. Never invent stats, quotes, names, dates, or experiences.
-- Every statistic, date, name, or medical/fitness claim must reference a source from the list.
-- If a claim is not in the research, mark it "[needs verification]" or skip it.
+- Use ONLY facts from the RESEARCH FINDINGS. Never invent stats, quotes, names, dates, or experiences.
 - Health/injury/diet topics: add "Talk to a doctor or physiotherapist before starting any new routine." and NEVER give treatment or dosage advice.
 - H2 and H3 headings ONLY (no H1). At least 3 H2 sections.
-- Focus keyword "${focus_keyword}" naturally in title, slug, first lines, one H2, and meta description.
+- Focus keyword "${focus_keyword}" naturally in first 100 words and in one H2.
 - 1000-1500 words. Short paragraphs, useful and specific, no filler.
-- Include 3-5 FAQs, 3-8 tags, one category, excerpt, SEO title, meta description.
-- Internal links: suggest 2-3 links to existing published posts (use placeholder format if none known).
-- End with author box: Punit Kundu, fast bowler from Kaithal, Haryana.
-- For health/injury topics: add "[Add your real experience here]" placeholder and mark as draft-only.
-- Return JSON: { title, slug, excerpt, content, seo_title, meta_description, category, tags, faqs, facts, internal_links, headings, experience_notes, target_reader }`,
-      researchText + `\nFocus keyword: ${focus_keyword}\nTopic: ${topic}\nLanguage: ${language}\nTarget reader: ${targetReader}`,
-      3000, 0.5
+- End with one short author line: Punit Kundu, fast bowler from Kaithal, Haryana.
+- No first-person experience claims. No unsupported benefits.`;
+    let artRes: any = await geminiGenerate([{ parts: [{ text: articleSystem + '\n\n---\n\n' + researchText + `\nFocus keyword: ${focus_keyword}\nTopic: ${topic}\nLanguage: ${language}\nTarget reader: ${targetReader}` }] }], { maxTokens: 8192, temperature: 0.5 });
+    aiCalls += 1;
+    article = String(artRes.text || '').trim();
+    let finishReason = artRes.finishReason;
+    let cont = 0;
+    while (cont < 3 && (finishReason === 'MAX_TOKENS' || finishReason === 'max_tokens')) {
+      const cRes: any = await geminiGenerate([{ parts: [{ text: articleSystem + '\n\n---\n\nContinue the article from the last sentence, output only the continuation in Markdown:\n\n' + article.slice(-500) }] }], { maxTokens: 8192, temperature: 0.5 });
+      aiCalls += 1;
+      article = article + '\n' + String(cRes.text || '').trim();
+      finishReason = cRes.finishReason;
+      cont += 1;
+    }
+    article = article.replace(/^```[a-z]*\n?/i, '').replace(/```\s*$/i, '').trim();
+
+    // ---------- Generate structured fields (small JSON, no tools) ----------
+    const fieldsText = await geminiText(
+      `You are Punit Kundu's Blog Agent. Return ONLY a valid JSON object (no fences, no prose) with keys: title (40-65 chars), slug (3-6 words lowercase hyphens), excerpt (<=200 chars), seo_title (<=60 chars), meta_description (140-160 chars containing focus keyword), category, tags (array of 4-6 lowercase 1-2 word tags that really describe THIS article topic only), faqs (array of 3-5 {q,a}), facts (array of {claim,source_url}), internal_links (array), headings (string), experience_notes (string), target_reader (string). Focus keyword: ${focus_keyword}. Topic: ${topic}. Language: ${language}. Target reader: ${targetReader}.`,
+      researchText + `\nArticle (first 1500 chars): ${article.slice(0, 1500)}`,
+      2000, 0.4
     );
     aiCalls += 1;
-    let draft: any = null;
-    const looseParse = (s: string): any => {
-      let t = String(s || '').trim();
-      t = t.replace(/^```[a-z]*\n?/i, '').replace(/```\s*$/i, '');
-      const i = t.indexOf('{'), j = t.lastIndexOf('}');
-      if (i >= 0 && j > i) t = t.slice(i, j + 1);
-      t = t.replace(/,\s*([}\]])/g, '$1');
-      try { return JSON.parse(t); } catch {}
-      // replace raw newlines inside strings
-      try { return JSON.parse(t.replace(/\n/g, '\\n')); } catch {}
-      return null;
-    };
-    draft = looseParse(draftText);
-    if (!draft) {
-      // regex fallback for key fields
-      const g = (re: RegExp) => { const m = draftText.match(re); return m ? m[1] : ''; };
-      draft = {
-        title: g(/"title"\s*:\s*"([^"]*)"/),
-        slug: g(/"slug"\s*:\s*"([^"]*)"/),
-        excerpt: g(/"excerpt"\s*:\s*"([^"]*)"/),
-        seo_title: g(/"seo_title"\s*:\s*"([^"]*)"/),
-        meta_description: g(/"meta_description"\s*:\s*"([^"]*)"/),
-        tags: [],
-        content: draftText,
-      };
+    let fields: any = {};
+    try { fields = JSON.parse(fieldsText.trim().replace(/^```[a-z]*\n?/i,'').replace(/```\s*$/i,'')); } catch {
+      const m = fieldsText.match(/\{[\s\S]*\}/); if (m) { try { fields = JSON.parse(m[0]); } catch {} }
     }
-    if (!draft.content) draft.content = draftText;
+    if (!fields || typeof fields !== 'object') fields = {};
+
+    let draft: any = {
+      title: fields.title || topic,
+      slug: fields.slug || slugify(topic),
+      excerpt: fields.excerpt || '',
+      seo_title: fields.seo_title || '',
+      meta_description: fields.meta_description || '',
+      category: fields.category || (topicRow.category || settings.default_category),
+      tags: Array.isArray(fields.tags) ? fields.tags : [],
+      faqs: Array.isArray(fields.faqs) ? fields.faqs : [],
+      facts: Array.isArray(fields.facts) ? fields.facts : [],
+      internal_links: Array.isArray(fields.internal_links) ? fields.internal_links : [],
+      headings: fields.headings || '',
+      experience_notes: fields.experience_notes || '',
+      target_reader: fields.target_reader || targetReader,
+      content: article,
+    };
 
     // ---------- Enrich draft with metadata ----------
     draft.focus_keyword = focus_keyword;
@@ -755,9 +765,9 @@ STRICT RULES:
     // ---------- Quality gates ----------
     const quality = validateQuality(draft, settings, existingSlugs);
 
-    const healthTerms = ['injury', 'injured', 'pain', 'treatment', 'dosage', 'medicine', 'physio', 'rehab'];
+    const healthTerms2 = ['injury', 'injured', 'pain', 'treatment', 'dosage', 'medicine', 'physio', 'rehab'];
     const combinedText = (draft.title + ' ' + draft.content + ' ' + focus_keyword).toLowerCase();
-    const isHealth = healthTerms.some(t => combinedText.includes(t));
+    const isHealth = healthTerms2.some(t => combinedText.includes(t));
     const hasPlaceholders = /\[Add your real experience here\]/i.test(draft.content || '') || /placeholder/i.test(draft.content || '');
 
     let finalStatus = settings.mode;
@@ -785,6 +795,29 @@ STRICT RULES:
       publishNow = false;
     }
 
+    // ---------- Raw-model-text guard: never save bad output ----------
+    const rawBad = (c: string) => {
+      const t = String(c || '').trim();
+      return t.startsWith('```') || t.startsWith('{') || t.includes('```json') || t.includes('"content":');
+    };
+    if (rawBad(draft.content)) {
+      // try one repair: strip fences/json wrapper
+      let repaired = String(draft.content || '').trim().replace(/^```[a-z]*\n?/i,'').replace(/```\s*$/i,'').trim();
+      const i = repaired.indexOf('{'), j = repaired.lastIndexOf('}');
+      if (i>=0 && j>i) {
+        try { const o=JSON.parse(repaired.slice(i,j+1)); if (o && typeof o.content==='string') repaired=o.content; } catch {}
+      }
+      if (rawBad(repaired)) {
+        await SB_SERVICE.from('topic_queue').update({ status: 'queued', reason: 'Generated content was raw model output; not saved', last_checked_at: new Date().toISOString() }).eq('id', topicRow.id);
+        await sb.from('auto_blog_run_log').insert({ topic, focus_keyword, result: 'failed', status: 'parse_error', errors: 'Generated content was raw model output (started with ``` or {); post not created', ai_calls: aiCalls });
+        return json({ ok: false, result: 'failed', status: 'parse_error', errors: 'Generated content was raw model output; post not created' }, 422);
+      }
+      draft.content = repaired;
+    }
+    // ensure health note
+    if (isHealthTopic && !/talk to a doctor or physiotherapist/i.test(draft.content)) {
+      draft.content = draft.content + '\n\n> Talk to a doctor or physiotherapist before starting any new routine.';
+    }
     // ---------- Save to blog_posts ----------
     const now = new Date().toISOString();
     const slug = draft.slug || slugify(draft.title || focus_keyword);
