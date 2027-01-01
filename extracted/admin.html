@@ -1164,10 +1164,18 @@ async function runAutoBlogAgent(topicId, btn){
     renderPostsGrid();
   }catch(err){
     let message = err.message||String(err);
-    let stage = null, upstream = null;
-    if(err.context?.json){
-      try{ const detail=await err.context.json(); if(detail.error) message=detail.error; stage=detail.stage; upstream=detail.upstream_status; if(detail.reason) message += ` [${detail.reason}]`; }
-      catch(detailError){ message += ` (${detailError.message||detailError})`; }
+    let stage = null, upstream = null, reason = null;
+    const isFetchError = err.name === 'FunctionsFetchError' || /Failed to send a request to the Edge Function/i.test(message);
+    if(isFetchError){
+      message = 'Could not reach the function. It may have crashed or timed out. Check Supabase > Edge Functions > auto-blog-agent > Logs.';
+    } else {
+      if(err.context?.json){
+        try{ const detail=await err.context.json(); if(detail.error) message=detail.error; stage=detail.stage; upstream=detail.upstream_status; reason=detail.reason; if(detail.reason) message += ` [${detail.reason}]`; }
+        catch(detailError){ try{ const txt=await err.context.text(); if(txt) message=txt; }catch{} }
+      }
+    }
+    if(reason === 'gemini_busy' || reason === 'quota_exceeded'){
+      message = 'Gemini is busy, try again in 10-15 minutes' + (reason==='quota_exceeded'?' (quota exceeded).':' (503).');
     }
     const tail = [(stage?`[stage:${stage}]`:''),(upstream?`[http:${upstream}]`:'')].filter(Boolean).join(' ');
     if(tail) message += ' ' + tail;

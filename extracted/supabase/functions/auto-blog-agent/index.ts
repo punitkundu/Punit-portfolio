@@ -1,710 +1,396 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+// auto-blog-agent: researches a topic with real web sources, writes a full draft, picks a cover image
+// and saves it in blog_posts as a DRAFT. Only the owner (admin login) or the scheduler secret may call it.
+// Secrets: GEMINI_API_KEY (needed), AUTO_BLOG_SECRET (scheduler), PEXELS_API_KEY / UNSPLASH_ACCESS_KEY (cover image).
+const OWNER = 'kundupunit927@gmail.com';
+const URL_ = Deno.env.get('SUPABASE_URL') || '';
+const SVC = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+const ANON = Deno.env.get('SUPABASE_ANON_KEY') || '';
+const GEMINI_KEY = (Deno.env.get('GEMINI_API_KEY') || Deno.env.get('GOOGLE_API_KEY') || '').trim();
+const PEXELS_KEY = (Deno.env.get('PEXELS_API_KEY') || '').trim();
+const UNSPLASH_KEY = (Deno.env.get('UNSPLASH_ACCESS_KEY') || '').trim();
+const SECRET = (Deno.env.get('AUTO_BLOG_SECRET') || '').trim();
+const GEMINI_MODELS = [...new Set([(Deno.env.get('GEMINI_MODEL') || '').trim(), 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'].filter(Boolean))];
+const UA = 'Mozilla/5.0 (compatible; PunitBlogAgent/1.0)';
 
-/* ---------- Secrets ---------- */
-/* GEMINI_API_KEY is the primary key; GOOGLE_API_KEY is accepted as a fallback. */
-/* SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically by Supabase at runtime. */
-/* PEXELS_API_KEY / UNSPLASH_ACCESS_KEY are optional stock-image sources (graceful fallback if absent). */
-/* AUTO_BLOG_SECRET is the scheduler header secret (reported by ping only, never returned). */
-const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY') || Deno.env.get('GOOGLE_API_KEY');
-const PEXELS_API_KEY = Deno.env.get('PEXELS_API_KEY');
-const UNSPLASH_ACCESS_KEY = Deno.env.get('UNSPLASH_ACCESS_KEY');
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
-const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY');
-const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-const AUTO_BLOG_SECRET = Deno.env.get('AUTO_BLOG_SECRET');
-
-/* Current Gemini Flash model, with a fallback list tried on 404. */
-const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-
-class UpstreamError extends Error {
-  status: number;
-  snippet: string;
-  constructor(message: string, status: number, snippet: string) {
-    super(message);
-    this.status = status;
-    this.snippet = snippet;
-  }
-}
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-auto-blog-secret",
-  "Access-Control-Allow-Methods": "POST, OPTIONS, GET",
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-auto-blog-secret',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+const json = (b: Record<string, unknown>, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-function json(body: Record<string, unknown>, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+/* ---------- database through the REST API (service role) ---------- */
+const H: Record<string, string> = { apikey: SVC, Authorization: `Bearer ${SVC}`, 'Content-Type': 'application/json' };
+async function dbSelect(table: string, qs: string): Promise<any[]> {
+  const r = await fetch(`${URL_}/rest/v1/${table}?${qs}`, { headers: H });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`Database (${table}): ${t.slice(0, 200)}`);
+  return JSON.parse(t);
+}
+async function dbInsert(table: string, row: Record<string, unknown>): Promise<{ data?: any; error?: string }> {
+  const r = await fetch(`${URL_}/rest/v1/${table}`, { method: 'POST', headers: { ...H, Prefer: 'return=representation' }, body: JSON.stringify(row) });
+  const t = await r.text();
+  if (!r.ok) return { error: t.slice(0, 300) };
+  const d = JSON.parse(t);
+  return { data: Array.isArray(d) ? d[0] : d };
+}
+async function dbUpdate(table: string, id: string, patch: Record<string, unknown>) {
+  await fetch(`${URL_}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', headers: H, body: JSON.stringify(patch) });
 }
 
-/* Structured error: {ok:false, stage, error, db_code, db_message, db_details, db_hint,
-   upstream_status, upstream_body_snippet (<=300 chars, no key)} */
-function jsonErr(stage: string, message: string, status = 500, upstream_status?: number, upstream_body?: string, dbErr?: any, reason?: string) {
-  const snippet = upstream_body == null ? undefined : String(upstream_body).slice(0, 300);
-  // Back-compat: some call sites pass { reason } as dbErr (6th arg). Promote it to reason.
-  if (reason === undefined && dbErr && typeof dbErr === 'object' && 'reason' in dbErr) {
-    reason = (dbErr as { reason?: string }).reason;
-  }
-  const body: any = { ok: false, stage, error: message, upstream_status, upstream_body_snippet: snippet, reason };
-  if (dbErr) {
-    body.db_code = dbErr.code;
-    body.db_message = dbErr.message;
-    body.db_details = dbErr.details;
-    body.db_hint = dbErr.hint;
-  }
-  return json(body, status);
+/* ---------- who is calling ---------- */
+async function isOwner(authHeader: string | null): Promise<boolean> {
+  if (!authHeader) return false;
+  try {
+    const r = await fetch(`${URL_}/auth/v1/user`, { headers: { Authorization: authHeader, apikey: ANON || SVC } });
+    if (!r.ok) return false;
+    const u = await r.json();
+    return u?.email === OWNER;
+  } catch { return false; }
 }
 
-/* ---------- Validate a signed-in user's JWT via the Supabase Auth API ---------- */
-/* Tries the public anon key first, then the service-role key as apikey. The
-   service-role key in this project reaches the Auth API even though it lacks DB access. */
-async function validateUser(jwt: string): Promise<{ id: string } | null> {
-  if (!jwt || !SUPABASE_URL) return null;
-  const keys = [SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY].filter(Boolean) as string[];
-  for (const key of keys) {
-    try {
-      const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-        headers: { Authorization: `Bearer ${jwt}`, apikey: key },
-      });
-      if (!res.ok) continue;
-      const data = await res.json();
-      if (data && typeof data === 'object' && data.id) {
-        return { id: String(data.id) };
-      }
-    } catch {}
+/* ---------- Gemini ---------- */
+type GOut = { text: string; model: string; chunks: Array<{ uri: string; title: string }> };
+async function gemini(system: string, user: string, o: { max: number; temp: number; json?: boolean; search?: boolean }): Promise<GOut> {
+  if (!GEMINI_KEY) throw new Error('GEMINI_API_KEY is not set. Add it in Supabase > Edge Functions > Secrets.');
+  let lastErr = 'Gemini request failed';
+  for (const model of GEMINI_MODELS) {
+    const gen: Record<string, unknown> = { temperature: o.temp, maxOutputTokens: o.max + 2000 };
+    if (o.json && !o.search) gen.responseMimeType = 'application/json';
+    const body: Record<string, unknown> = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: gen };
+    if (o.search) body.tools = [{ google_search: {} }];
+    const call = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', headers: { 'x-goog-api-key': GEMINI_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    let r = await call();
+    if (r.status === 503) { await new Promise((res) => setTimeout(res, 5000)); r = await call(); } // busy: try once more
+    const raw = await r.text();
+    let d: any = {};
+    try { d = JSON.parse(raw); } catch { /* not json */ }
+    if (r.ok) {
+      const cand = d.candidates?.[0];
+      const text = (cand?.content?.parts || []).map((p: any) => p.text || '').join('').trim();
+      const chunks = (cand?.groundingMetadata?.groundingChunks || []).map((c: any) => ({ uri: c.web?.uri || '', title: c.web?.title || '' })).filter((c: any) => c.uri);
+      if (text) return { text, model, chunks };
+      lastErr = `Gemini (${model}) returned an empty answer`;
+      continue;
+    }
+    lastErr = `Gemini (${r.status}) ${model}: ${d?.error?.message || raw.slice(0, 200)}`;
+    console.error(lastErr);
+    if (r.status !== 429 && r.status !== 503 && !/model|not found|does not exist|deprecated|unsupported/i.test(lastErr)) break;
+  }
+  throw new Error(lastErr);
+}
+function parseJson(text: string): any {
+  const clean = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try { return JSON.parse(clean); } catch {
+    const m = clean.match(/[\[{][\s\S]*[\]}]/);
+    if (m) { try { return JSON.parse(m[0]); } catch { /* fall through */ } }
   }
   return null;
 }
 
-/* ---------- Gemini via official REST endpoint (key in x-goog-api-key header) ---------- */
-interface GemResult { text: string; model: string; attempts: string[]; }
-
-async function geminiGenerate(contents: any[], opts: { tools?: any; maxTokens?: number; temperature?: number } = {}): Promise<GemResult> {
-  if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY/GOOGLE_API_KEY is not configured on the server');
-  const attempts: string[] = [];
-  for (const model of GEMINI_MODELS) {
-    let res: Response;
+/* ---------- real sources: only links that really open (HTTP 200) ---------- */
+type Source = { title: string; url: string; publisher: string };
+async function resolveSources(chunks: Array<{ uri: string; title: string }>): Promise<Source[]> {
+  const seen = new Set<string>(), out: Source[] = [];
+  for (const c of chunks.slice(0, 12)) {
     try {
-      const reqBody: any = {
-        contents,
-        generationConfig: { maxOutputTokens: opts.maxTokens ?? 1200, temperature: opts.temperature ?? 0.5 },
-      };
-      if (opts.tools) reqBody.tools = opts.tools;
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-        body: JSON.stringify(reqBody),
-      });
-    } catch (e) {
-      attempts.push(`${model} network: ${e instanceof Error ? e.message : String(e)}`);
-      continue;
-    }
-    let data: any = {};
-    try { data = await res.json(); } catch {}
-    if (res.ok) {
-      return { text: data.candidates?.[0]?.content?.parts?.[0]?.text || '', model, attempts };
-    }
-    const msg = data.error?.message || `Gemini request failed (${res.status})`;
-    const snippet = JSON.stringify(data).slice(0, 300);
-    attempts.push(`${model} HTTP ${res.status}: ${msg} | body=${snippet}`);
-    if (res.status === 404) continue; // model not available: try the next one
-    throw new UpstreamError(`${msg} | upstream_status=${res.status} | upstream_body=${snippet}`, res.status, snippet);
+      const r = await fetch(c.uri, { redirect: 'follow', headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000) });
+      const final = r.url, ok = r.status === 200;
+      try { await r.body?.cancel(); } catch { /* ignore */ }
+      if (!ok) continue;
+      const host = new URL(final).hostname.replace(/^www\./, '');
+      if (/vertexaisearch|googleapis|google\.com$/.test(host) || seen.has(final)) continue;
+      seen.add(final);
+      out.push({ title: (c.title || host).slice(0, 150), url: final, publisher: host });
+    } catch { /* link did not open, skip it */ }
   }
-  throw new Error(`Gemini unavailable (tried ${GEMINI_MODELS.join(', ')}). ${attempts.join(' ; ')}`);
+  return out.slice(0, 6);
 }
 
-async function geminiText(system: string, user: string, maxTokens: number, temperature: number): Promise<string> {
-  return (await geminiGenerate([{ parts: [{ text: system + '\n\n---\n\n' + user }] }], { maxTokens, temperature })).text;
-}
-
-/* ---------- Research with Google Search grounding, with a no-grounding retry ---------- */
-async function geminiResearch(topic: string, focusKeyword: string, language: string): Promise<{ answer: string; sources: any[]; model: string; grounding: boolean; noWebSources: boolean }> {
-  const system = `You are a research assistant for Punit Kundu's blog. Punit is a fast bowler from Kaithal, Haryana, founder of Kundu Naturals (organic food), video editor and AI developer.
-
-Research rules (STRICT):
-- Use Google Search grounding to find CURRENT, REAL sources from the web.
-- Only use authoritative sources: official sports bodies, universities, established journals, reputable publishers, government health sites.
-- Never use social media, random blogs, or AI-generated content as the only source for a claim.
-- If sources are weak or contradictory, say so explicitly.
-- Never invent quotes, studies, statistics, links, or personal experiences.
-- Write in the language: ${language}.
-- Return EXACTLY this JSON shape, no markdown fences, no extra prose:
-{
-  "answer": "Summary of findings with claims backed by sources. Mention source titles/names inline where relevant.",
-  "sources": [
-    {"title": "Source title", "url": "https://actual-url.com", "publisher": "Publisher name"}
-  ]
-}`;
-
-  const user = `Research topic: ${topic}\nFocus keyword: ${focusKeyword}\nLanguage: ${language}\nFind authoritative sources and facts for a blog post.`;
-
-  // Try WITH grounding first (free tier may reject it).
-  try {
-    const { text, model } = await geminiGenerate(
-      [{ parts: [{ text: system + '\n\n---\n\n' + user }] }],
-      { tools: [{ googleSearchRetrieval: {} }], maxTokens: 2500, temperature: 0.4 },
-    );
-    let parsed: any = {};
-    try { parsed = JSON.parse(text); } catch {
-      const m = text.match(/\{[\s\S]*\}/);
-      if (m) { try { parsed = JSON.parse(m[0]); } catch { parsed = {}; } }
-    }
-    return {
-      answer: parsed.answer || text,
-      sources: Array.isArray(parsed.sources) ? parsed.sources : [],
-      model,
-      grounding: true,
-      noWebSources: false,
-    };
-  } catch (groundingErr) {
-    // Grounding errored (common on the free tier). Retry the SAME request WITHOUT grounding.
-    const { text, model } = await geminiGenerate(
-      [{ parts: [{ text: system + '\n\n---\n\n' + user }] }],
-      { maxTokens: 2500, temperature: 0.4 },
-    );
-    let parsed: any = {};
-    try { parsed = JSON.parse(text); } catch {
-      const m = text.match(/\{[\s\S]*\}/);
-      if (m) { try { parsed = JSON.parse(m[0]); } catch { parsed = {}; } }
-    }
-    return {
-      answer: parsed.answer || text,
-      sources: [],
-      model,
-      grounding: false,
-      noWebSources: true, // forces draft + "needs review"
-    };
+/* ---------- free backup sources (no key): used when Google Search is not available on the Gemini plan ---------- */
+async function openSources(keyword: string): Promise<{ findings: string; sources: Source[] }> {
+  const sources: Source[] = [], notes: string[] = [];
+  const add = (title: string, url: string, publisher: string, text: string) => { sources.push({ title: title.slice(0, 150), url, publisher }); notes.push(`[${publisher}: ${title}]\n${text.slice(0, 1800)}`); };
+  const terms = keyword.toLowerCase().split(/\s+/).filter((w) => w && !['for', 'the', 'a', 'an', 'to', 'of', 'in', 'how', 'best', 'top', 'tips', 'routine', 'guide'].includes(w));
+  const queries = [...new Set([terms.join(' '), terms.slice(-2).join(' ')].filter(Boolean))];
+  const get = async (url: string) => { try { const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000) }); return r.ok ? await r.json() : null; } catch { return null; } };
+  for (const q of queries) {
+    const d: any = await get(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=2&prop=extracts&exintro=1&explaintext=1&format=json`);
+    const pages: any[] = Object.values(d?.query?.pages || {}).filter((p: any) => p.extract);
+    for (const p of pages) add(p.title, `https://en.wikipedia.org/?curid=${p.pageid}`, 'Wikipedia', p.extract);
+    if (pages.length) break;
   }
+  for (const q of queries) {
+    const d: any = await get(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(q)}&format=json&resultType=core&pageSize=4`);
+    const list: any[] = (d?.resultList?.result || []).filter((x: any) => x.abstractText);
+    for (const x of list) add(x.title, `https://europepmc.org/article/${x.source}/${x.id}`, x.journalInfo?.journal?.title || 'Europe PMC', String(x.abstractText).replace(/<[^>]+>/g, ''));
+    if (list.length) break;
+  }
+  return { findings: notes.join('\n\n'), sources };
 }
 
-/* ---------- Generate cover image prompt ---------- */
-function buildImagePrompt(topic: string): string {
-  return `A clean, realistic, high-resolution blog cover image about: ${topic}. Photographic style, 16:9 aspect ratio, no text, no logos, no watermarks, no real people's faces, no copyrighted characters, no brands. Professional lighting, sharp focus, suitable as a blog header. 1200x630 composition.`;
-}
-
-/* ---------- Fetch cover image from Pexels ---------- */
-async function pexelsSearch(query: string): Promise<{ url: string; photographer: string; source_url: string } | null> {
-  if (!PEXELS_API_KEY) return null;
+/* ---------- cover image (stock, with credit) ---------- */
+type Stock = { url: string; photographer: string; page: string; site: string };
+async function pexels(q: string): Promise<Stock | null> {
+  if (!PEXELS_KEY) return null;
   try {
-    const resp = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=5&orientation=landscape`, {
-      headers: { Authorization: PEXELS_API_KEY },
-    });
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    const photos = data.photos || [];
-    if (!photos.length) return null;
-    const p = photos[0];
-    return { url: p.src?.large || p.src?.medium || '', photographer: p.photographer || 'Pexels photographer', source_url: p.url || '' };
+    const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=5&orientation=landscape`, { headers: { Authorization: PEXELS_KEY } });
+    if (!r.ok) return null;
+    const p = ((await r.json()).photos || [])[0];
+    return p ? { url: p.src?.landscape || p.src?.large || '', photographer: p.photographer || 'Pexels photographer', page: p.url || '', site: 'Pexels' } : null;
+  } catch { return null; }
+}
+async function unsplash(q: string): Promise<Stock | null> {
+  if (!UNSPLASH_KEY) return null;
+  try {
+    const r = await fetch(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=5&orientation=landscape`, { headers: { Authorization: `Client-ID ${UNSPLASH_KEY}` } });
+    if (!r.ok) return null;
+    const p = ((await r.json()).results || [])[0];
+    return p ? { url: (p.urls?.raw ? p.urls.raw + '&w=1200&h=630&fit=crop&fm=jpg&q=75' : p.urls?.regular) || '', photographer: p.user?.name || 'Unsplash photographer', page: p.links?.html || '', site: 'Unsplash' } : null;
+  } catch { return null; }
+}
+async function storeImage(srcUrl: string, name: string): Promise<{ url: string; kb: number } | null> {
+  try {
+    const r = await fetch(srcUrl);
+    const ct = (r.headers.get('content-type') || '').split(';')[0];
+    if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(ct)) return null;
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.length > 300 * 1024) return null; // keep covers under 300 KB
+    const ext = ct === 'image/png' ? 'png' : ct === 'image/webp' ? 'webp' : 'jpg';
+    const path = `auto-blog/${Date.now()}-${name}.${ext}`;
+    const up = await fetch(`${URL_}/storage/v1/object/portfolio/${path}`, { method: 'POST', headers: { apikey: SVC, Authorization: `Bearer ${SVC}`, 'Content-Type': ct, 'x-upsert': 'true' }, body: bytes });
+    if (!up.ok) return null;
+    return { url: `${URL_}/storage/v1/object/public/portfolio/${path}`, kb: Math.round(bytes.length / 1024) };
   } catch { return null; }
 }
 
-/* ---------- Fetch cover image from Unsplash ---------- */
-async function unsplashSearch(query: string): Promise<{ url: string; photographer: string; source_url: string } | null> {
-  if (!UNSPLASH_ACCESS_KEY) return null;
-  try {
-    const resp = await fetch(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=5&orientation=landscape`, {
-      headers: { Authorization: `Client-ID ${UNSPLASH_ACCESS_KEY}` },
-    });
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    const results = data.results || [];
-    if (!results.length) return null;
-    const r = results[0];
-    return { url: r.urls?.regular || r.urls?.small || '', photographer: r.user?.name || 'Unsplash photographer', source_url: r.links?.html || '' };
-  } catch { return null; }
+/* ---------- helpers ---------- */
+const slugify = (t: string) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const words = (s: string) => (s || '').trim().split(/\s+/).filter(Boolean).length;
+const HEALTH = ['injury', 'injured', 'pain', 'treatment', 'dosage', 'medicine', 'physio', 'rehab', 'doctor', 'diet', 'calorie', 'supplement', 'disease', 'diabetes'];
+function pickLinks(posts: any[], text: string): Array<{ title: string; slug: string; url: string }> {
+  const ws = new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3));
+  return posts.map((p) => ({ p, s: String((p.title || '') + ' ' + (p.tags || '') + ' ' + (p.focus_keyword || '')).toLowerCase().split(/[^a-z0-9]+/).filter((w) => ws.has(w)).length }))
+    .sort((a, b) => b.s - a.s).slice(0, 3).map((x) => ({ title: x.p.title, slug: x.p.slug, url: '/blog/' + x.p.slug }));
 }
 
-/* ---------- Validate image URL returns 200 with image content-type ---------- */
-async function validateImageUrl(url: string): Promise<{ ok: boolean }> {
-  try {
-    const resp = await fetch(url, { method: 'HEAD' });
-    if (!resp.ok) return { ok: false };
-    const ct = resp.headers.get('content-type') || '';
-    if (!ct.startsWith('image/')) return { ok: false };
-    return { ok: true };
-  } catch { return { ok: false }; }
-}
-
-/* ---------- Upload image to Supabase storage ---------- */
-async function uploadToStorage(sb: any, fileBytes: Uint8Array, path: string, contentType: string): Promise<string | null> {
-  const { error } = await sb.storage.from('portfolio').upload(path, fileBytes, { contentType, upsert: true });
-  if (error) return null;
-  const { data } = sb.storage.from('portfolio').getPublicUrl(path);
-  return data?.publicUrl || null;
-}
-
-function slugify(t: string): string {
-  return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
-}
-
-/* ---------- Default settings used when self-healing ---------- */
-const DEFAULT_SETTINGS = {
-  enabled: false,
-  mode: 'draft',
-  posts_per_week: 2,
-  schedule_days: 'Mon,Wed,Fri',
-  schedule_time: '09:00',
-  timezone: 'Asia/Kolkata',
-  max_posts_per_day: 1,
-  ai_daily_cap: 10,
-  about_blog: "I'm Punit Kundu, a fast bowler from Haryana, founder of Kundu Naturals and an AI developer. This blog shares practical, beginner-friendly ideas on cricket and fast bowling training, digital marketing with AI, organic food and AI tools. Posts are researched with AI assistance and checked by me.",
-  default_category: 'crk',
-  default_target_reader: 'Beginners and students',
-  default_language: 'English',
-  default_author: 'Punit Kundu',
-  default_publish_time: '09:00',
-};
-
-/* ---------- Self-healing settings loader (returns full DB error on failure) ---------- */
-async function loadSettings(sb: any): Promise<{ settings: any | null; error: any | null }> {
-  let { data: settings, error } = await sb.from('auto_blog_settings').select('*').eq('id', 1).maybeSingle();
-  if (!error && settings) return { settings, error: null };
-  const selectError = error;
-  // Row missing or read failed: create the default row with the service-role client (self-heal), then read it back.
-  try {
-    const { data: inserted, error: insErr } = await sb.from('auto_blog_settings').insert({ id: 1, ...DEFAULT_SETTINGS }).select().single();
-    if (!insErr && inserted) return { settings: inserted, error: null };
-    return { settings: null, error: insErr || selectError };
-  } catch (e) {
-    return { settings: null, error: e || selectError };
-  }
-}
-
-/* ---------- Quality gate validation ---------- */
-function validateQuality(post: any, settings: any, existingSlugs: string[]): { passed: boolean; score: number; reasons: string[] } {
+function quality(post: any, existingSlugs: string[], existingTitles: string[]) {
   const reasons: string[] = [];
-  let score = 0;
-
-  const wordCount = (post.content || '').trim().split(/\s+/).filter(Boolean).length;
-  if (wordCount >= 800) score += 1; else reasons.push(`Article too short: ${wordCount} words (need 800+)`);
-
-  const kw = (post.focus_keyword || '').trim().toLowerCase();
-  const title = (post.title || '').trim();
-  const st = (post.seo_title || '').trim() || title;
-  const mdesc = (post.meta_description || '').trim();
-  const slug = (post.slug || '');
-  const body = post.content || '';
+  const kw = (post.focus_keyword || '').trim().toLowerCase(), title = (post.title || '').trim(), slug = post.slug || '', body = post.content || '';
+  const st = (post.seo_title || '').trim() || title, md = (post.meta_description || '').trim(), wc = words(body);
   const first = body.split(/\s+/).slice(0, 130).join(' ').toLowerCase();
-  const h2s = (body.match(/^##\s+.+$/gm) || []);
-  const h1s = (body.match(/^#\s+.+$/gm) || []);
-  const imgs = (body.match(/!\[[^\]]*\]\([^)]*\)/g) || []);
-  const imgsWithAlt = imgs.filter(i => /^!\[[^\]]+\]\(/.test(i)).length;
-  const slugWords = slug.split('-').filter(Boolean).length;
-
-  const checks: [boolean, string][] = [
-    [kw && title.toLowerCase().includes(kw), 'Focus keyword in title'],
-    [kw && slug.toLowerCase().includes(kw.replace(/\s+/g, '-')), 'Focus keyword in slug'],
-    [kw && first.includes(kw), 'Focus keyword in first lines'],
-    [kw && h2s.some(h => h.toLowerCase().includes(kw)), 'Focus keyword in H2'],
-    [kw && mdesc.toLowerCase().includes(kw), 'Focus keyword in meta description'],
-    [st.length > 0 && st.length <= 60, 'SEO title <= 60 chars'],
-    [mdesc.length >= 140 && mdesc.length <= 160, 'Meta description 140-160 chars'],
-    [/^[a-z0-9-]+$/.test(slug) && slug.length > 0 && slug.length <= 60 && slugWords >= 3 && slugWords <= 6 && !existingSlugs.includes(slug), 'Slug valid & unique'],
-    [wordCount >= 800, 'At least 800 words'],
-    [h1s.length === 0 && (h2s.length >= 3), 'H2/H3 only, no H1, 3+ H2s'],
-    [!!post.cover_url && imgs.length === imgsWithAlt, 'Cover image present, all images have alt text'],
-    [Array.isArray(post.internal_links) && post.internal_links.length >= 2, '2+ internal links'],
-    [Array.isArray(post.faqs) && post.faqs.length >= 3, '3+ FAQs'],
-    [Array.isArray(post.sources) && post.sources.length >= 2, '2+ sources'],
-    [!/\[Add your/i.test(body) && !/\[placeholder/i.test(body) && !/placeholder/i.test(body), 'No placeholders'],
+  const h2 = body.match(/^## .+$/gm) || [], h1 = body.match(/^# .+$/gm) || [], deep = body.match(/^#{4,} .+$/gm) || [];
+  const imgs = body.match(/!\[[^\]]*\]\([^)]*\)/g) || [];
+  const sw = slug.split('-').filter(Boolean).length;
+  const domains = new Set((post.sources || []).map((s: any) => { try { return new URL(s.url).hostname; } catch { return ''; } }).filter(Boolean));
+  const checks: Array<[boolean, string]> = [
+    [!!kw && title.toLowerCase().includes(kw), 'Focus keyword in title'],
+    [!!kw && slug.includes(kw.replace(/\s+/g, '-')), 'Focus keyword in slug'],
+    [!!kw && first.includes(kw), 'Focus keyword in first lines'],
+    [!!kw && h2.some((h: string) => h.toLowerCase().includes(kw)), 'Focus keyword in an H2'],
+    [!!kw && md.toLowerCase().includes(kw), 'Focus keyword in meta description'],
+    [st.length > 0 && st.length <= 60, 'SEO title 60 characters or less'],
+    [md.length >= 140 && md.length <= 160, 'Meta description 140-160 characters'],
+    [/^[a-z0-9-]+$/.test(slug) && sw >= 3 && sw <= 6 && !existingSlugs.includes(slug), 'Slug valid, 3-6 words and unique'],
+    [wc >= 800, `At least 800 words (now ${wc})`],
+    [h1.length === 0 && deep.length === 0 && h2.length >= 3, 'H2/H3 only, no H1, at least 3 H2'],
+    [!!post.cover_url && imgs.every((i: string) => /^!\[[^\]]+\]\(/.test(i)), 'Cover image present and all images have alt text'],
+    [Array.isArray(post.internal_links) && post.internal_links.length >= 2, '2-3 internal links to published posts'],
+    [Array.isArray(post.faqs) && post.faqs.length >= 3, '3-5 FAQs'],
+    [Array.isArray(post.sources) && post.sources.length >= 2 && domains.size >= 2, '2+ working sources from different websites'],
+    [!/\[Add your|\[needs verification|placeholder/i.test(body), 'No placeholders'],
   ];
-
-  for (const [pass, name] of checks) { if (pass) score += 1; else reasons.push(`Failed: ${name}`); }
-
-  const domains = new Set((post.sources || []).map((s: any) => {
-    try { return new URL(s.url).hostname; } catch { return ''; }
-  }).filter(Boolean));
-  if (domains.size < 2) reasons.push('Need sources from at least 2 different domains');
-
-  const healthTerms = ['injury', 'injured', 'pain', 'treatment', 'dosage', 'medicine', 'doctor', 'physio', 'rehab'];
-  const isHealthTopic = healthTerms.some(t => (title + ' ' + body + ' ' + (post.focus_keyword || '')).toLowerCase().includes(t));
-  if (isHealthTopic && settings.mode === 'auto_publish') {
-    reasons.push('Health/injury topic detected: forced to Mode A (draft for approval), cannot auto-publish');
-  }
-
+  let score = 0;
+  for (const [ok, name] of checks) { if (ok) score++; else reasons.push('Failed: ' + name); }
+  if (existingTitles.includes(title.toLowerCase())) reasons.push('A post with this title already exists');
   return { passed: reasons.length === 0, score, reasons };
 }
 
-/* ---------- ping: works without a user session ---------- */
-async function handlePing(req: Request): Promise<Response> {
-  const secrets = {
-    GEMINI_API_KEY: !!GEMINI_API_KEY,
-    AUTO_BLOG_SECRET: !!AUTO_BLOG_SECRET,
-    SUPABASE_URL: !!SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY: !!SUPABASE_SERVICE_KEY,
-  };
-  let settings_row = false;
-  let settings_dbg: any = null;
+/* ---------- ping (owner only): checks secrets, settings row and Gemini ---------- */
+async function ping() {
+  const secrets = { GEMINI_API_KEY: !!GEMINI_KEY, AUTO_BLOG_SECRET: !!SECRET, SUPABASE_URL: !!URL_, SUPABASE_SERVICE_ROLE_KEY: !!SVC };
+  let settings_row = false, settings_dbg: string | null = null;
+  try { settings_row = (await dbSelect('auto_blog_settings', 'id=eq.1&select=id')).length > 0; } catch (e) { settings_dbg = errMsg(e); }
+  let test: Record<string, unknown>;
   try {
-    // Prefer the caller's user JWT (anon key + Authorization header) so RLS admin policies
-    // apply and a signed-in admin can verify settings readability. Falls back to the
-    // service-role client when there is no session (e.g. unauthenticated curl).
-    const authHeader = req.headers.get('authorization');
-    const sbForSettings = authHeader && SUPABASE_ANON_KEY
-      ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { headers: { Authorization: authHeader } })
-      : createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-    const { settings } = await loadSettings(sbForSettings);
-    settings_row = !!settings;
-  } catch (e) {
-    settings_dbg = e instanceof Error ? e.message : String(e);
-  }
-  let gemini: any = { status: 'not_tested', model: GEMINI_MODELS[0], message: '' };
-  try {
-    const { text, model } = await geminiGenerate([{ parts: [{ text: 'say ok' }] }], { maxTokens: 20, temperature: 0 });
-    gemini = { status: 'ok', model, message: 'Gemini responded: ' + String(text).slice(0, 80) };
-  } catch (e) {
-    gemini = { status: 'error', model: GEMINI_MODELS[0], message: e instanceof Error ? e.message : String(e) };
-  }
-  const ok = secrets.GEMINI_API_KEY && gemini.status === 'ok';
-  return json({ ok, secrets, settings_row, settings_dbg, gemini }, ok ? 200 : 500);
+    const g = await gemini('Reply briefly.', 'say ok', { max: 20, temp: 0 });
+    test = { status: 'ok', model: g.model, message: 'Gemini responded: ' + g.text.slice(0, 80) };
+  } catch (e) { test = { status: 'error', model: GEMINI_MODELS[0], message: errMsg(e) }; }
+  const ok = secrets.GEMINI_API_KEY && settings_row && test.status === 'ok';
+  return json({ ok, secrets, settings_row, settings_dbg, gemini: test }, ok ? 200 : 500);
 }
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-  if (req.method !== "POST") {
-    return jsonErr('method', 'Method not allowed', 405);
-  }
-
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
   try {
-    const b = await req.json().catch(() => null);
-    if (!b || typeof b !== 'object') {
-      return jsonErr('parse', 'Invalid JSON body', 400);
-    }
-    const { action } = b;
-
-    // --- ping: no authentication required ---
-    if (action === 'ping') {
-      return handlePing(req);
-    }
-
-    // ---------- Auth: admin (session) OR scheduler secret ----------
+    const b = await req.json();
     const authHeader = req.headers.get('Authorization');
-    const secretHeader = req.headers.get('x-auto-blog-secret');
-    let userId: string | null = null;
-    let isScheduler = false;
+    const secretHeader = req.headers.get('x-auto-blog-secret') || '';
 
-    // Scheduler secret path
-    if (secretHeader) {
-      if (!AUTO_BLOG_SECRET) {
-        return jsonErr('auth', 'Scheduler secret not configured on server.', 500, undefined, undefined, { reason: 'bad_scheduler_secret' });
-      }
-      if (secretHeader !== AUTO_BLOG_SECRET) {
-        return jsonErr('auth', 'Bad scheduler secret.', 401, undefined, undefined, { reason: 'bad_scheduler_secret' });
-      }
-      isScheduler = true;
-      userId = 'scheduler';
-    } else if (authHeader) {
-      if (!authHeader.toLowerCase().startsWith('bearer ')) {
-        return jsonErr('auth', 'No valid authorization header.', 401, undefined, undefined, { reason: 'no_authorization_header' });
-      }
-      const token = authHeader.slice(7).trim();
-      if (!token) {
-        return jsonErr('auth', 'No valid authorization header.', 401, undefined, undefined, { reason: 'no_authorization_header' });
-      }
-      // Validate the signed-in user's JWT directly via the Supabase Auth API so the
-      // result does not depend on supabase-js getUser() internals or on which key
-      // (anon / service-role) is configured. Any authenticated user is admin — this
-      // matches the admin panel where anyone who can sign in is admin (RLS:
-      // auth.uid() is not null).
-      const user = await validateUser(token);
-      if (user) userId = user.id;
-    } else {
-      return jsonErr('auth', 'Authentication required. Sign in as admin or provide scheduler secret.', 401, undefined, undefined, { reason: 'no_authorization_header' });
-    }
-    if (!userId) {
-      return jsonErr('auth', 'Authentication required. Sign in as admin or provide scheduler secret.', 401, undefined, undefined, { reason: 'token_invalid_or_expired' });
+    if (b.action === 'ping') {
+      if (!(await isOwner(authHeader))) return json({ error: 'Authentication required. Sign in as admin.' }, 401);
+      return await ping();
     }
 
-    // ---------- DB client: use the signed-in user's JWT (anon key + Authorization header)
-    // so RLS admin policies (auth.uid() is not null) grant read/write on the Auto Blog tables.
-    // This works around the project's service-role key not having DB access. Falls back to the
-    // service-role client for scheduler-triggered runs (no user token). ----------
-    const sb = authHeader && SUPABASE_ANON_KEY
-      ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { headers: { Authorization: authHeader } })
-      : createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-    const { topic_id, force_run } = b;
-
-    // ---------- Load settings (self-healing if missing) ----------
-    const { settings, settingsErr } = await loadSettings(sb);
-    if (!settings) {
-      return jsonErr('settings', 'Auto blog settings not found and could not be self-healed. Run schema migration (seed-auto-blog-settings.sql).', 500, undefined, undefined, settingsErr);
-    }
-    if (!settings.enabled && !force_run) {
-      return jsonErr('disabled', 'Auto blog is disabled. Enable it in admin settings.', 400);
+    /* ----- suggest topics (owner only) ----- */
+    if (b.action === 'suggest_topics') {
+      if (!(await isOwner(authHeader))) return json({ error: 'Authentication required. Sign in as admin.' }, 401);
+      const system = String(b.system || '').slice(0, 4000), user = String(b.user || '').slice(0, 4000);
+      if (!user) return json({ error: 'Missing prompt' }, 400);
+      const g = await gemini(system || 'You suggest blog topics. Return only JSON.', user, { max: 1500, temp: 0.6, json: true });
+      let topics = parseJson(g.text);
+      if (topics && !Array.isArray(topics)) topics = topics.topics || [];
+      return json({ topics: Array.isArray(topics) ? topics : [] });
     }
 
-    // ---------- Pick topic ----------
-    const topicIsDue = (topic: any) => {
-      if (!topic.schedule_date) return true;
-      const publishTime = topic.schedule_time || settings.default_publish_time || settings.schedule_time || '09:00';
-      const scheduledAt = Date.parse(`${topic.schedule_date}T${publishTime}:00+05:30`);
-      return Number.isFinite(scheduledAt) && scheduledAt <= Date.now();
+    /* ----- run the agent ----- */
+    const scheduler = !!SECRET && secretHeader === SECRET;
+    if (!scheduler && !(await isOwner(authHeader))) return json({ error: 'Authentication required. Sign in as admin or provide the scheduler secret.' }, 401);
+    const forced = !scheduler && !!b.force_run;
+
+    const settings = (await dbSelect('auto_blog_settings', 'id=eq.1&select=*'))[0];
+    if (!settings) return json({ error: 'Auto blog settings not found. Run the schema migration.' }, 500);
+    if (!settings.enabled && !forced) return json({ error: 'Auto blog is disabled. Turn it on in the admin settings (or use Run now).' }, 400);
+
+    if (scheduler) {
+      const day = new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: settings.timezone || 'Asia/Kolkata' });
+      const days = String(settings.schedule_days || '').split(',').map((s: string) => s.trim());
+      if (!days.includes(day)) return json({ result: 'skipped', status: `Today (${day}) is not a scheduled day` });
+    }
+
+    // daily limits (India time)
+    const ist = new Date(Date.now() + 19800000); ist.setUTCHours(0, 0, 0, 0);
+    const startOfDay = new Date(ist.getTime() - 19800000).toISOString();
+    const today = await dbSelect('auto_blog_run_log', `run_at=gte.${encodeURIComponent(startOfDay)}&select=result,ai_calls`);
+    const usedCalls = today.reduce((n: number, r: any) => n + (r.ai_calls || 0), 0), madePosts = today.filter((r: any) => r.result === 'success' || r.result === 'draft_saved').length;
+    if (usedCalls + 4 > (settings.ai_daily_cap || 10)) return json({ result: 'skipped', status: `Daily AI limit reached (${usedCalls}/${settings.ai_daily_cap}). Try tomorrow.` });
+    if (scheduler && madePosts >= (settings.max_posts_per_day || 1)) return json({ result: 'skipped', status: 'Already made a post today (limit 1 per day).' });
+
+    // pick the topic
+    const due = (t: any) => {
+      if (!t.schedule_date) return true;
+      const at = Date.parse(`${t.schedule_date}T${String(t.schedule_time || settings.default_publish_time || settings.schedule_time || '09:00').slice(0, 5)}:00+05:30`);
+      return Number.isFinite(at) && at <= Date.now();
     };
     let topicRow: any = null;
-    if (topic_id) {
-      const { data } = await sb.from('topic_queue').select('*').eq('id', topic_id).single();
-      topicRow = data;
-      if (topicRow && !force_run && !topicIsDue(topicRow)) {
-        return json({ ok: true, result: 'skipped', status: `Topic is scheduled for ${topicRow.schedule_date} ${topicRow.schedule_time || settings.default_publish_time || '09:00'} IST` });
-      }
+    if (b.topic_id) {
+      topicRow = (await dbSelect('topic_queue', `id=eq.${encodeURIComponent(String(b.topic_id))}&select=*`))[0] || null;
+      if (topicRow && !forced && !scheduler && !due(topicRow)) return json({ result: 'skipped', status: `Topic is scheduled for ${topicRow.schedule_date}` });
     } else {
-      const { data: topics } = await sb.from('topic_queue').select('*').eq('status', 'queued').order('created_at', { ascending: true });
-      topicRow = (topics || []).find(topicIsDue) || null;
+      topicRow = (await dbSelect('topic_queue', 'status=eq.queued&order=created_at.asc&select=*')).find(due) || null;
     }
-
-    if (!topicRow) {
-      const message = 'No due queued topics available';
-      try { await sb.from('auto_blog_run_log').insert({ topic: message, result: 'skipped', status: 'skipped', errors: null, ai_calls: 0 }); } catch {}
-      return json({ ok: true, result: 'skipped', status: message, errors: null });
-    }
+    if (!topicRow) { await dbInsert('auto_blog_run_log', { topic: 'No due queued topics available', result: 'skipped', status: 'skipped', ai_calls: 0 }); return json({ result: 'skipped', status: 'No due queued topics available', errors: null }); }
 
     const { topic, focus_keyword, language } = topicRow;
-    const targetReader = topicRow.target_reader || settings.default_target_reader || 'Beginners and students';
-    const aboutBlog = settings.about_blog || '';
-
-    // ---------- Check duplicate title/slug against existing posts ----------
-    const { data: existingPosts } = await sb.from('blog_posts').select('title, slug');
-    const existingTitles = (existingPosts || []).map(p => p.title?.toLowerCase().trim()).filter(Boolean);
-    const existingSlugs = (existingPosts || []).map(p => p.slug).filter(Boolean);
-
-    // ---------- Research with sources (grounding, retry without grounding) ----------
+    const reader = topicRow.target_reader || settings.default_target_reader || 'Beginners and students';
+    const about = settings.about_blog || '';
+    const posts = await dbSelect('blog_posts', 'select=title,slug,tags,focus_keyword,status,published_at');
+    const existingSlugs = posts.map((p) => p.slug).filter(Boolean), existingTitles = posts.map((p) => String(p.title || '').toLowerCase().trim()).filter(Boolean);
+    const live = posts.filter((p) => (p.status === 'published' || p.status === 'scheduled') && p.published_at && new Date(p.published_at) <= new Date());
     let aiCalls = 0;
-    let research: { answer: string; sources: any[]; model: string; grounding: boolean; noWebSources: boolean };
-    try {
-      research = await geminiResearch(topic, focus_keyword, language);
-      aiCalls += 1;
-    } catch (e) {
-      await sb.from('topic_queue').update({ status: 'skipped', reason: `Research failed: ${e instanceof Error ? e.message : String(e)}`, last_checked_at: new Date().toISOString() }).eq('id', topicRow.id);
-      await sb.from('auto_blog_run_log').insert({ topic, focus_keyword, result: 'failed', status: 'research_error', errors: e instanceof Error ? e.message : String(e), ai_calls: aiCalls });
-      return jsonErr('research', e instanceof Error ? e.message : 'Research failed', 500);
-    }
-
-    // ---------- Generate full draft ----------
-    let draft: any;
-    const researchText = `RESEARCH FINDINGS:\n${research.answer}\n\nSOURCES:\n${JSON.stringify(research.sources, null, 2)}\n\n`;
-    const draftText = await geminiText(
-      `You are Punit Kundu's Blog Agent. Write a complete SEO blog post in ${language} for Punit Kundu (fast bowler, Kaithal Haryana, founder of Kundu Naturals, AI developer).
-
-STRICT RULES:
-- Blog brief: ${aboutBlog}
-- Target reader: ${targetReader}
-- Use ONLY facts from the RESEARCH FINDINGS above. Never invent stats, quotes, names, dates, or experiences.
-- Every statistic, date, name, or medical/fitness claim must reference a source from the list.
-- If a claim is not in the research, mark it "[needs verification]" or skip it.
-- Health/injury/diet topics: add "Talk to a doctor or physiotherapist before starting any new routine." and NEVER give treatment or dosage advice.
-- H2 and H3 headings ONLY (no H1). At least 3 H2 sections.
-- Focus keyword "${focus_keyword}" naturally in title, slug, first lines, one H2, and meta description.
-- 1000-1500 words. Short paragraphs, useful and specific, no filler.
-- Include 3-5 FAQs, 3-8 tags, one category, excerpt, SEO title, meta description.
-- Internal links: suggest 2-3 links to existing published posts (use placeholder format if none known).
-- End with author box: Punit Kundu, fast bowler from Kaithal, Haryana.
-- For health/injury topics: add "[Add your real experience here]" placeholder and mark as draft-only.
-- Return JSON: { title, slug, excerpt, content, seo_title, meta_description, category, tags, faqs, facts, internal_links, headings, experience_notes, target_reader }`,
-      researchText + `\nFocus keyword: ${focus_keyword}\nTopic: ${topic}\nLanguage: ${language}\nTarget reader: ${targetReader}`,
-      3000, 0.5
-    );
-    aiCalls += 1;
-    try { draft = JSON.parse(draftText); } catch {
-      const m = draftText.match(/\{[\s\S]*\}/);
-      draft = m ? JSON.parse(m[0]) : { title: '', content: draftText };
-    }
-
-    // ---------- Enrich draft with metadata ----------
-    draft.focus_keyword = focus_keyword;
-    draft.language = language;
-    draft.topic = topic;
-    draft.category = topicRow.category || settings.default_category || draft.category;
-    draft.target_reader = targetReader;
-    draft.sources = research.sources;
-    draft.is_ai_generated = true;
-    draft.sources_verified = false;
-    draft.status = 'draft';
-    draft.published = false;
-
-    if (!draft.seo_title) {
-      try { draft.seo_title = (await geminiText('', `Write SEO title (max 60 chars) for: ${draft.title}. Focus keyword: ${focus_keyword}. Return only the title.`, 100, 0.4)).trim(); aiCalls += 1; } catch {}
-    }
-    if (!draft.meta_description) {
-      try { draft.meta_description = (await geminiText('', `Write meta description (140-160 chars) for: ${draft.title}. Focus keyword: ${focus_keyword}. Return only the description.`, 150, 0.4)).trim(); aiCalls += 1; } catch {}
-    }
-    if (!draft.excerpt) {
-      try { draft.excerpt = (await geminiText('', `Write excerpt (max 200 chars) for: ${draft.title}.`, 100, 0.4)).trim(); aiCalls += 1; } catch {}
-    }
-
-    // ---------- Cover image ----------
-    let coverUrl = topicRow.image_url || '';
-    let coverAlt = topicRow.image_alt || '';
-    let coverSource = topicRow.image_source === 'upload' ? 'upload' : 'url';
-    let imageWarning = '';
-
-    const imagePrompt = buildImagePrompt(topic);
-    let stockImage: { url: string; photographer: string; source_url: string } | null = null;
-
-    if (!coverUrl) {
-      stockImage = await pexelsSearch(`${topic} ${focus_keyword}`);
-      if (!stockImage) stockImage = await unsplashSearch(`${topic} ${focus_keyword}`);
-
-      if (stockImage) {
-        const validated = await validateImageUrl(stockImage.url);
-        if (validated.ok) {
-          try {
-            const imgResp = await fetch(stockImage.url);
-            if (!imgResp.ok) throw new Error('Image fetch failed');
-            const imgBytes = await imgResp.arrayBuffer();
-            const path = `auto-blog/${Date.now()}-${slugify(topic)}.webp`;
-            coverUrl = await uploadToStorage(sb, new Uint8Array(imgBytes), path, 'image/webp');
-            coverAlt = `Cover image for ${topic}`;
-            coverSource = 'upload';
-            if (!coverUrl) {
-              coverUrl = stockImage.url;
-              imageWarning = 'Could not upload to storage, using direct stock URL.';
-            }
-          } catch {
-            coverUrl = stockImage.url;
-            imageWarning = 'Storage upload failed, using direct stock URL.';
-          }
-        } else {
-          imageWarning = 'Image URL validation failed.';
-          coverUrl = stockImage.url;
-        }
-      } else {
-        imageWarning = 'No stock image available (PEXELS_API_KEY or UNSPLASH_ACCESS_KEY not set).';
-      }
-    }
-
-    draft.cover_url = coverUrl;
-    draft.cover_alt = coverAlt || `Blog cover: ${topic}`;
-    draft.cover_source = coverSource;
-
-    // ---------- Quality gates ----------
-    const quality = validateQuality(draft, settings, existingSlugs);
-
-    const healthTerms = ['injury', 'injured', 'pain', 'treatment', 'dosage', 'medicine', 'physio', 'rehab'];
-    const combinedText = (draft.title + ' ' + draft.content + ' ' + focus_keyword).toLowerCase();
-    const isHealth = healthTerms.some(t => combinedText.includes(t));
-    const hasPlaceholders = /\[Add your real experience here\]/i.test(draft.content || '') || /placeholder/i.test(draft.content || '');
-
-    let finalStatus = settings.mode;
-    let publishNow = false;
-    const failReasons: string[] = [...quality.reasons];
-
-    if (research.noWebSources) {
-      failReasons.push('No web sources (grounding unavailable on free tier): needs review');
-    }
-    if (isHealth || hasPlaceholders || research.noWebSources) {
-      finalStatus = 'draft';
-      publishNow = false;
-      if (isHealth) failReasons.push('Health/injury topic: forced to draft for approval (safety rule)');
-      if (hasPlaceholders) failReasons.push('Contains experience placeholder: draft only');
-    } else if (settings.mode === 'auto_publish') {
-      if (quality.passed && failReasons.length === 0) {
-        publishNow = true;
-        finalStatus = 'published';
-      } else {
-        finalStatus = 'draft';
-        publishNow = false;
-      }
-    } else {
-      finalStatus = 'draft';
-      publishNow = false;
-    }
-
-    // ---------- Save to blog_posts ----------
-    const now = new Date().toISOString();
-    const slug = draft.slug || slugify(draft.title || focus_keyword);
-    const obj = {
-      title: draft.title || topic,
-      slug,
-      focus_keyword: draft.focus_keyword,
-      seo_title: draft.seo_title || '',
-      meta_description: draft.meta_description || '',
-      excerpt: draft.excerpt || '',
-      content: draft.content || '',
-      category: draft.category || 'crk',
-      tags: Array.isArray(draft.tags) ? draft.tags.join(',') : (draft.tags || ''),
-      cover_url: draft.cover_url || '',
-      cover_alt: draft.cover_alt || '',
-      cover_source: draft.cover_source || 'url',
-      experience_notes: draft.experience_notes || '',
-      target_reader: draft.target_reader || '',
-      language: draft.language,
-      status: finalStatus,
-      published: publishNow,
-      published_at: publishNow ? now : null,
-      updated_at: now,
-      author_name: settings.default_author || 'Punit Kundu',
-      read_minutes: Math.max(1, Math.round(((draft.content || '').split(/\s+/).filter(Boolean).length) / 200)),
-      canonical_url: `/blog/${slug}`,
-      noindex: false,
-      sources: draft.sources || [],
-      facts: draft.facts || [],
-      facts_checked: false,
-      internal_links: draft.internal_links || [],
-      faqs: draft.faqs || [],
-      headings: Array.isArray(draft.headings) ? draft.headings.join('\n') : (draft.headings || ''),
-      manual_ticks: { readFull: false, expTrue: false, imagesOwn: false, factIndexes: [] },
-      seo_score: quality.score,
-      is_ai_generated: true,
-      sources_verified: false,
-      auto_run_id: null,
+    const skip = async (why: string, status: string, code = 500) => {
+      // a temporary AI or network error keeps the topic in the queue so it can be tried again
+      const temporary = status === 'research_error' || status === 'draft_error';
+      await dbUpdate('topic_queue', topicRow.id, { ...(temporary ? {} : { status: 'skipped' }), reason: why.slice(0, 300), last_checked_at: new Date().toISOString() });
+      await dbInsert('auto_blog_run_log', { topic, focus_keyword, result: 'failed', status, errors: why.slice(0, 500), ai_calls: aiCalls });
+      return json({ result: 'failed', status, errors: why, error: why }, code);
     };
 
-    const { data: inserted, error: insertErr } = await sb.from('blog_posts').insert(obj).select().single();
-    if (insertErr) {
-      await sb.from('topic_queue').update({ status: 'skipped', reason: `DB insert failed: ${insertErr.message}`, last_checked_at: now }).eq('id', topicRow.id);
-      await sb.from('auto_blog_run_log').insert({ topic, focus_keyword, result: 'failed', status: 'db_error', errors: insertErr.message, ai_calls: aiCalls });
-      return jsonErr('db_insert', insertErr.message, 500, undefined, undefined, insertErr);
+    /* 1) research with Google Search grounding */
+    let findings = '', sources: Source[] = [];
+    try {
+      const g = await gemini(`You are a research assistant for Punit Kundu's blog. Use Google Search to find CURRENT, REAL information.
+Rules: prefer official bodies, universities, journals, reputable publishers and government sites. Never use social media or AI-written pages as the only source. If sources are weak or disagree, say so. Never invent studies, statistics, quotes or links. Write in ${language}.
+Return plain text: a clear summary of the key facts a beginner needs (with numbers only if a source states them), organised by sub-topic. Name the source of each fact in brackets.`,
+        `Topic: ${topic}\nFocus keyword: ${focus_keyword}\nTarget reader: ${reader}`, { max: 2500, temp: 0.4, search: true });
+      aiCalls++; findings = g.text; sources = await resolveSources(g.chunks);
+    } catch (e) { console.error('Google Search research not available:', errMsg(e)); }
+    if (sources.length < 2) {
+      const backup = await openSources(focus_keyword || topic);
+      findings = backup.findings; sources = backup.sources;
     }
+    if (sources.length < 2) return await skip('Fewer than 2 working sources were found, so no post was written.', 'sources_error', 200);
 
-    // Mark topic as used
-    await sb.from('topic_queue').update({ status: 'used', used_at: now, used_for_post_id: inserted.id, last_checked_at: now }).eq('id', topicRow.id);
+    /* 2) write the draft */
+    let draft: any;
+    try {
+      const g = await gemini(`You are Punit Kundu's Blog Agent. Write a complete SEO blog post in ${language} for Punit Kundu (fast bowler from Kaithal, Haryana, founder of Kundu Naturals, AI developer).
+STRICT RULES:
+- If the RESEARCH FINDINGS are not about this topic, return {"content": ""} and nothing else.
+- Blog brief: ${about}
+- Target reader: ${reader}
+- Use ONLY facts from the RESEARCH FINDINGS. Never invent statistics, quotes, names, dates, studies, links or personal experiences. Never write in first person about Punit's own experience.
+- Name the source (publisher name) in the text for every number, date or health/fitness claim. If a claim is not in the research, leave it out.
+- Health, injury or diet topics: add the line "Talk to a doctor or physiotherapist before starting any new routine." and NEVER give treatment or dosage advice.
+- Headings: use "## " for H2 and "### " for H3. No H1 and nothing deeper than H3. At least 4 H2 sections.
+- Focus keyword "${focus_keyword}" naturally in the title, the first 2-3 lines, one H2 and the meta description.
+- 1000-1500 words, short paragraphs, specific and useful, no filler, simple language. Use Indian units. No clickbait.
+- Do NOT write an FAQ section inside the content and do NOT add an author box; they are added separately.
+Return ONLY JSON with these keys: {"title": "40-65 characters","slug": "3-6 words","excerpt": "max 200 characters","content": "markdown","seo_title": "max 60 characters","meta_description": "140-160 characters","category": "one short name","tags": ["3-6 lowercase tags of 1-3 words"],"faqs": [{"q": "...","a": "2-4 lines"}] (3-5 items),"facts": ["every number, date, name and claim in the article, each with its source name"],"headings": ["every H2 text"],"alt_text": "5-15 words describing a suitable cover image"}`,
+        `RESEARCH FINDINGS:\n${findings}\n\nVERIFIED SOURCES:\n${sources.map((s, i) => `${i + 1}. ${s.title} (${s.publisher}) ${s.url}`).join('\n')}\n\nFocus keyword: ${focus_keyword}\nTopic: ${topic}\nLanguage: ${language}`,
+        { max: 6000, temp: 0.5, json: true });
+      aiCalls++; draft = parseJson(g.text);
+      if (!draft || typeof draft !== 'object' || !draft.content) throw new Error('The AI draft could not be read, or the sources found were not about this topic');
+    } catch (e) { return await skip(`Draft failed: ${errMsg(e)}`, 'draft_error'); }
 
-    // Insert run log
-    const runResult = publishNow ? 'success' : (quality.passed ? 'success' : 'draft_saved');
-    const { data: logData } = await sb.from('auto_blog_run_log').insert({
-      topic, focus_keyword, result: runResult, status: finalStatus,
-      errors: failReasons.length > 0 ? failReasons.join('; ') : null,
-      post_id: inserted.id, post_slug: slug, ai_calls: aiCalls,
-    }).select().single();
+    // clean the draft
+    let content = String(draft.content).replace(/^#\s+/gm, '## ').replace(/^#{4,}\s+/gm, '### ').trim();
+    const title = String(draft.title || topic).trim();
+    let slug = slugify(draft.slug || focus_keyword).split('-').slice(0, 6).join('-');
+    if (!slug.includes(slugify(focus_keyword))) slug = slugify(focus_keyword).split('-').slice(0, 6).join('-');
+    if (existingSlugs.includes(slug)) { let n = 2; while (existingSlugs.includes(`${slug}-${n}`)) n++; slug = `${slug}-${n}`; }
+    const tags = (Array.isArray(draft.tags) ? draft.tags : String(draft.tags || '').split(',')).map((t: unknown) => String(t).trim().toLowerCase()).filter(Boolean).slice(0, 6);
 
-    await sb.from('blog_posts').update({ auto_run_id: logData?.id }).eq('id', inserted.id);
-
-    return json({
-      ok: true,
-      result: runResult,
-      status: finalStatus,
-      post_id: inserted.id,
-      post_slug: slug,
-      title: inserted.title,
-      seo_score: quality.score,
-      quality_passed: quality.passed,
-      fail_reasons: failReasons,
-      sources: draft.sources,
-      cover_url: draft.cover_url,
-      image_warning: imageWarning,
-      ai_calls,
-      message: publishNow ? 'Auto-published!' : 'Saved as draft for review.',
-      research: { grounding: research.grounding, noWebSources: research.noWebSources, model: research.model },
-    }, 200);
-
-  } catch (err) {
-    if (err instanceof UpstreamError) {
-      return jsonErr('handler', err.message, 500, err.status, err.snippet);
+    /* 3) cover image */
+    let coverUrl = topicRow.image_url || '', coverAlt = topicRow.image_alt || String(draft.alt_text || ''), coverSource = topicRow.image_source === 'upload' ? 'upload' : 'url', warn = '';
+    if (!coverUrl) {
+      const stock = (await pexels(`${topic}`)) || (await unsplash(`${topic}`)) || (await pexels(focus_keyword)) || (await unsplash(focus_keyword));
+      if (stock && stock.url) {
+        const saved = await storeImage(stock.url, slugify(topic).slice(0, 40));
+        if (saved) { coverUrl = saved.url; coverSource = 'upload'; content += `\n\n*Cover photo by [${stock.photographer}](${stock.page}) on ${stock.site}.*`; }
+        else warn = 'Cover image could not be saved (too big or not an image). Add a cover manually.';
+      } else warn = 'No cover image found. Add PEXELS_API_KEY or UNSPLASH_ACCESS_KEY in Supabase secrets, or add a cover manually.';
     }
-    const dbErr = err && typeof err === 'object' ? err : {};
-    return json({
-      ok: false,
-      stage: 'handler',
-      error: err instanceof Error ? err.message : 'Auto blog agent failed',
-      db_code: dbErr.code,
-      db_message: dbErr.message,
-      db_details: dbErr.details,
-      db_hint: dbErr.hint,
-    }, 500);
+    if (words(coverAlt) < 5 || words(coverAlt) > 15) coverAlt = `Illustration for the blog post about ${focus_keyword}`.split(/\s+/).slice(0, 15).join(' ');
+
+    /* 4) quality gates */
+    const internal = live.length >= 2 ? pickLinks(live, `${topic} ${focus_keyword} ${title}`) : [];
+    const post: any = { title, slug, focus_keyword, seo_title: String(draft.seo_title || '').trim(), meta_description: String(draft.meta_description || '').trim(), excerpt: String(draft.excerpt || '').trim().slice(0, 200), content, cover_url: coverUrl, cover_alt: coverAlt, internal_links: internal, faqs: Array.isArray(draft.faqs) ? draft.faqs.slice(0, 5) : [], sources };
+    const q = quality(post, existingSlugs, existingTitles);
+    const fail: string[] = [...q.reasons];
+    const text = `${title} ${content} ${focus_keyword}`.toLowerCase();
+    if (HEALTH.some((t) => text.includes(t))) fail.push('Health, injury or diet topic: stays a draft for your approval (safety rule)');
+    if (settings.mode === 'auto_publish' && q.passed) fail.push('Auto-publish is held back: the Blog Agent guide needs your "Facts Checked" tick before publishing');
+    if (warn) fail.push(warn);
+
+    /* 5) save as DRAFT (never published by the agent) */
+    const now = new Date().toISOString();
+    const row = {
+      title, slug, focus_keyword, seo_title: post.seo_title, meta_description: post.meta_description, excerpt: post.excerpt, content,
+      category: topicRow.category || settings.default_category || draft.category || 'crk', tags: tags.join(', '),
+      cover_url: coverUrl, cover_alt: coverAlt, cover_source: coverSource, experience_notes: '', target_reader: reader, language,
+      status: 'draft', published: false, published_at: null, updated_at: now, author_name: settings.default_author || 'Punit Kundu',
+      read_minutes: Math.max(1, Math.round(words(content) / 200)), canonical_url: `/blog/${slug}`, noindex: false,
+      sources, facts: Array.isArray(draft.facts) ? draft.facts.map(String) : [], facts_checked: false, internal_links: internal, faqs: post.faqs,
+      headings: Array.isArray(draft.headings) ? draft.headings.join('\n') : String(draft.headings || ''),
+      manual_ticks: { readFull: false, expTrue: false, imagesOwn: false, factIndexes: [] }, seo_score: q.score,
+      is_ai_generated: true, sources_verified: sources.length >= 2, auto_run_id: null,
+    };
+    const ins = await dbInsert('blog_posts', row);
+    if (ins.error || !ins.data) return await skip(`Could not save the post: ${ins.error}`, 'db_error');
+    const inserted = ins.data;
+    await dbUpdate('topic_queue', topicRow.id, { status: 'used', used_at: now, used_for_post_id: inserted.id, last_checked_at: now });
+    const result = q.passed && !warn ? 'success' : 'draft_saved';
+    const log = await dbInsert('auto_blog_run_log', { topic, focus_keyword, result, status: 'draft', errors: fail.length ? fail.join('; ').slice(0, 1500) : null, post_id: inserted.id, post_slug: slug, ai_calls: aiCalls });
+    if (log.data?.id) await dbUpdate('blog_posts', inserted.id, { auto_run_id: log.data.id });
+
+    return json({ ok: true, result, status: 'draft', post_id: inserted.id, post_slug: slug, title, seo_score: q.score, quality_passed: q.passed, fail_reasons: fail, sources, cover_url: coverUrl, image_warning: warn, ai_calls: aiCalls, message: 'Saved as draft for your review. Read it, check every fact, add your own experience, then publish.' });
+  } catch (e) {
+    console.error('auto-blog-agent error:', errMsg(e));
+    return json({ error: errMsg(e) }, 500);
   }
 });
